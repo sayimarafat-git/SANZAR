@@ -1,0 +1,4 @@
+# Local Cloudflare Worker secrets for `wrangler dev` (copy to `.dev.vars`, which is gitignored)
+SUPER_ADMIN_EMAILS=admin@example.com
+# GOOGLE_TRANSLATE_API_KEY=your-google-translate-api-key
+# LIBRETRANSLATE_API_KEY=your-libretranslate-api-key

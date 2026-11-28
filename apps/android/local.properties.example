@@ -1,0 +1,5 @@
+# Copy this file to `local.properties` (gitignored) and fill in your values
+# sdk.dir=/path/to/Android/Sdk
+SANZAR_API_BASE=https://api.example.com
+SANZAR_LOGTO_ENDPOINT=https://your-tenant.logto.app/
+SANZAR_LOGTO_APP_ID=your-android-logto-app-id

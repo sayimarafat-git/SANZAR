@@ -1,0 +1,226 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Kalpurush';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/Kalpurush.woff2') format('woff2');
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', 'Kalpurush', 'Noto Serif Bengali', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+  }
+}
+
+:root {
+  --bg: #EBF2EC;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface2: rgba(244, 247, 242, 0.64);
+  --text: #15251B;
+  --text2: #42584A;
+  --muted: #637268;
+  --border: rgba(255, 255, 255, 0.65);
+  --primary: #176B4B;
+  --on-primary: #FFFFFF;
+  --primary-soft: rgba(23, 107, 75, 0.12);
+  --brand-emerald: #176B4B;
+  --brand-jade: #247754;
+  --brand-forest: #12392A;
+  --success: #19B46B;
+  --warning: #F5A524;
+  --danger: #EF4444;
+  --gold: #C6A46A;
+  --grad: linear-gradient(135deg, rgba(11, 82, 59, 0.94) 0%, rgba(20, 108, 77, 0.92) 55%, rgba(36, 119, 84, 0.94) 100%);
+  --hero-grad: linear-gradient(135deg, rgba(11, 29, 20, 0.94) 0%, rgba(18, 64, 45, 0.9) 55%, rgba(29, 96, 68, 0.92) 100%);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-bar-bg: rgba(255, 255, 255, 0.38);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-outer-border: rgba(21, 37, 27, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.88);
+  --glass-shadow: 0 10px 32px -10px rgba(15, 42, 28, 0.12), 0 2px 8px -2px rgba(15, 42, 28, 0.06);
+  --ambient-mesh:
+    radial-gradient(at 8% 12%, rgba(25, 180, 107, 0.22) 0px, transparent 46%),
+    radial-gradient(at 88% 10%, rgba(61, 107, 255, 0.14) 0px, transparent 42%),
+    radial-gradient(at 82% 88%, rgba(198, 164, 106, 0.18) 0px, transparent 48%),
+    radial-gradient(at 15% 84%, rgba(36, 119, 84, 0.16) 0px, transparent 45%);
+  --radius: 20px;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #07110C;
+  --surface: rgba(19, 35, 26, 0.68);
+  --surface2: rgba(27, 45, 34, 0.62);
+  --text: #EEF5EF;
+  --text2: #C8D7CA;
+  --muted: #92A496;
+  --border: rgba(255, 255, 255, 0.12);
+  --primary: #6FC294;
+  --on-primary: #102017;
+  --primary-soft: rgba(111, 194, 148, 0.16);
+  --glass-bg: rgba(19, 35, 26, 0.58);
+  --glass-bg-strong: rgba(15, 29, 21, 0.76);
+  --glass-bar-bg: rgba(12, 26, 18, 0.42);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-outer-border: rgba(0, 0, 0, 0.35);
+  --glass-highlight: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 10px -2px rgba(0, 0, 0, 0.35);
+  --ambient-mesh:
+    radial-gradient(at 10% 10%, rgba(23, 107, 75, 0.32) 0px, transparent 50%),
+    radial-gradient(at 88% 14%, rgba(26, 134, 160, 0.22) 0px, transparent 44%),
+    radial-gradient(at 82% 85%, rgba(198, 164, 106, 0.12) 0px, transparent 48%),
+    radial-gradient(at 15% 88%, rgba(18, 57, 42, 0.38) 0px, transparent 48%);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--bg);
+  background-image: var(--ambient-mesh);
+  background-attachment: scroll;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Hind Siliguri", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (hover: hover) and (min-width: 768px) {
+  html,
+  body {
+    background-attachment: fixed;
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.safe-bottom-offset {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.safe-fab-bottom {
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .safe-fab-bottom {
+    bottom: 1.5rem;
+  }
+}
+
+.bg-brand-grad {
+  background: var(--grad);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 10px 28px -10px rgba(11, 82, 59, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.bg-hero-grad {
+  background: var(--hero-grad);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 18px 42px -14px rgba(11, 29, 20, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sanzar-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+}
+
+.sanzar-glass-bar {
+  background: var(--glass-bar-bg);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+}
+
+@layer components {
+  .sanzar-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px) saturate(175%);
+    -webkit-backdrop-filter: blur(14px) saturate(175%);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  .sanzar-input {
+    color: var(--text);
+    background: var(--surface2);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 0.625rem 0.875rem;
+    width: 100%;
+    outline: none;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+  }
+
+  .sanzar-input:focus {
+    border-color: var(--primary);
+    background: var(--glass-bg-strong);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+
+  .sanzar-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface2);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--text2);
+  }
+}
+
+.sanzar-pill.published,
+.sanzar-pill.visible,
+.sanzar-pill.actioned {
+  background: #19b46b22;
+  color: var(--success);
+}
+
+.sanzar-pill.draft,
+.sanzar-pill.held,
+.sanzar-pill.open {
+  background: #f5a52422;
+  color: #b77400;
+}
+
+.dark .sanzar-pill.draft,
+.dark .sanzar-pill.held,
+.dark .sanzar-pill.open {
+  color: #f5a524;
+}
+
+.sanzar-pill.archived,
+.sanzar-pill.removed {
+  background: #ef444422;
+  color: var(--danger);
+}

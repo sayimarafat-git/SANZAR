@@ -1,0 +1,29 @@
+name = "sanzar-api"
+main = "src/worker.js"
+compatibility_date = "2024-09-01"
+
+routes = [
+  { pattern = "__API_CUSTOM_DOMAIN__", custom_domain = true }
+]
+
+[vars]
+LOGTO_ISSUER = "__LOGTO_ISSUER__"
+LOGTO_JWKS_URL = "__LOGTO_JWKS_URL__"
+LOGTO_ALLOWED_AUDIENCES = "__LOGTO_ALLOWED_AUDIENCES__"
+ALLOWED_ORIGINS = "__ALLOWED_ORIGINS__"
+RELEASE_REPO = "__RELEASE_REPO__"
+APP_ENV = "production"
+
+# Secrets (set via `wrangler secret put` or Cloudflare Dashboard, NEVER in this file):
+# - SUPER_ADMIN_EMAILS
+# - GOOGLE_TRANSLATE_API_KEY (optional)
+# - LIBRETRANSLATE_API_KEY (optional)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sanzar-db"
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "../../database/migrations"
+
+[ai]
+binding = "AI"

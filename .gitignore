@@ -1,0 +1,63 @@
+# Dependencies & build artifacts
+node_modules/
+**/node_modules/
+**/.next
+**/.dart_tool
+**/build
+**/dist
+**/out
+**/.gradle
+**/Flutter/Generated.xcconfig
+**/Flutter/ephemeral
+*.tsbuildinfo
+hs_err_pid*.log
+.DS_Store
+*.zip
+
+# Cloudflare Wrangler local state & private config
+.wrangler
+**/.wrangler/
+apps/api/wrangler.toml
+.dev.vars
+.dev.vars.*
+**/.dev.vars
+**/.dev.vars.*
+!.dev.vars.example
+!**/.dev.vars.example
+
+# Environment files (keep only *.example templates)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Credentials, secrets, keys, and certificates
+CREDENTIALS_AND_KEYS.txt
+*CREDENTIALS*
+*SECRETS*
+!scripts/check-secrets.mjs
+*client_secret*.json
+*service-account*.json
+*service_account*.json
+*firebase-adminsdk*.json
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+**/local.properties
+**/secrets.properties
+**/key.properties
+!**/local.properties.example
+**/*.jks
+**/*.keystore
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.cer
+**/*.crt
+
+# Large local datasets / books
+datasets/book_*/
+datasets/books/

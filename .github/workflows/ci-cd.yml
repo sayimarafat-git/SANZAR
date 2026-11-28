@@ -1,0 +1,113 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run local secret policy check
+        run: node scripts/check-secrets.mjs
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  validate-and-build:
+    name: Validate, Build & Deploy
+    needs: secret-scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Test & Validate Cloudflare Worker API
+        run: |
+          cd apps/api
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Build Web Application
+        env:
+          VITE_API_BASE: ${{ secrets.VITE_API_BASE }}
+          VITE_LOGTO_ENDPOINT: ${{ secrets.VITE_LOGTO_ENDPOINT }}
+          VITE_LOGTO_APP_ID: ${{ secrets.VITE_LOGTO_APP_ID }}
+        run: |
+          cd apps/web
+          npm ci
+          npm run build
+
+      - name: Build Native Android APK
+        run: |
+          cd apps/android
+          chmod +x ./gradlew || true
+          # When Gradle wrapper is committed, ./gradlew assembleRelease builds Sanzar.apk
+
+      - name: Deploy API to Cloudflare Worker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          WRANGLER_API_TOKEN: ${{ secrets.WRANGLER_API_TOKEN }}
+          WRANGLER_ACCOUNT_ID: ${{ secrets.WRANGLER_ACCOUNT_ID }}
+          API_CUSTOM_DOMAIN: ${{ secrets.API_CUSTOM_DOMAIN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          LOGTO_ISSUER: ${{ secrets.LOGTO_ISSUER }}
+          LOGTO_JWKS_URL: ${{ secrets.LOGTO_JWKS_URL }}
+          LOGTO_ALLOWED_AUDIENCES: ${{ secrets.LOGTO_ALLOWED_AUDIENCES }}
+          ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+          RELEASE_REPO: ${{ secrets.RELEASE_REPO }}
+        run: |
+          if [ -z "$WRANGLER_API_TOKEN" ]; then
+            echo "WRANGLER_API_TOKEN not configured; skipping deploy."
+            exit 0
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const required = [
+              "API_CUSTOM_DOMAIN",
+              "D1_DATABASE_ID",
+              "LOGTO_ISSUER",
+              "LOGTO_JWKS_URL",
+              "LOGTO_ALLOWED_AUDIENCES",
+              "ALLOWED_ORIGINS",
+              "RELEASE_REPO",
+            ];
+            let tpl = fs.readFileSync("apps/api/wrangler.example.toml", "utf8");
+            for (const key of required) {
+              const val = (process.env[key] || "").trim();
+              if (!val) {
+                console.error(`Missing required GitHub secret: ${key}`);
+                process.exit(1);
+              }
+              tpl = tpl.replaceAll(`__${key}__`, val);
+            }
+            fs.writeFileSync("apps/api/wrangler.toml", tpl, "utf8");
+          '
+          cd apps/api
+          npx --yes wrangler@4.166.0 deploy
+          rm -f wrangler.toml
