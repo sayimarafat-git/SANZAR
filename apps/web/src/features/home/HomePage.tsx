@@ -206,8 +206,8 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Daily Study Goal & Analog Focus Timer (stacks on narrow phones, 2-col on wide phones/tablet/desktop) */}
-      <div className={`grid gap-3 sm:gap-4 ${prog ? 'grid-cols-1 min-[480px]:grid-cols-2 items-stretch' : ''}`}>
+      {/* Daily Study Goal & Analog Focus Timer (always side by side) */}
+      <div className={`grid gap-2.5 sm:gap-4 ${prog ? 'grid-cols-2 items-stretch' : ''}`}>
         {prog && (
           <div className="sanzar-card p-3 sm:p-5 sm:min-h-[114px] hover:border-sanzar-primary/50 transition flex flex-col justify-center gap-2.5 min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 w-full min-w-0">
