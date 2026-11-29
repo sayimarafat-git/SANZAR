@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, errorText } from '../../lib/api-client';
-import { DICTIONARY_LANGUAGES, getEntryMeaning } from '../../lib/languages';
+import { BIPA_CEFR_LEVELS, DICTIONARY_LANGUAGES, getDictionaryLanguage, getEntryMeaning } from '../../lib/languages';
 import { slugify, isId, type DictionaryEntry } from '../../lib/models';
 import { ErrorRetry, LoadingState, Modal, StatusPill, useToast } from '../../components/SanzarUI';
 
@@ -222,6 +222,28 @@ export const AdminDictionaryPage: React.FC = () => {
               );
             })}
           </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            {BIPA_CEFR_LEVELS.map((lvl) => {
+              const count = stats.byHsk?.[lvl] || 0;
+              const active = hskFilter === lvl;
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setHskFilter(active ? '' : lvl)}
+                  className={`p-2.5 rounded-xl border text-left transition ${
+                    active
+                      ? 'bg-sanzar-primarySoft border-sanzar-primary/50 text-sanzar-primary'
+                      : 'bg-sanzar-surface2/70 border-sanzar-border text-sanzar-text2 hover:border-sanzar-primary/40'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold uppercase tracking-wider opacity-80">{lvl}</div>
+                  <div className="text-lg font-extrabold">{count.toLocaleString()}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -232,6 +254,29 @@ export const AdminDictionaryPage: React.FC = () => {
           onChange={(e) => setSearch(e.target.value)}
           className="sanzar-input max-w-sm text-sm"
         />
+        <select
+          aria-label="Filter by level"
+          value={hskFilter}
+          onChange={(e) => setHskFilter(e.target.value)}
+          className="sanzar-input w-auto text-sm"
+        >
+          <option value="">All levels</option>
+          <optgroup label="HSK">
+            {HSK_LEVELS.map((lvl) => (
+              <option key={lvl} value={lvl}>{lvl}</option>
+            ))}
+          </optgroup>
+          <optgroup label="CEFR">
+            {CEFR_LEVELS.map((lvl) => (
+              <option key={lvl} value={lvl}>{lvl}</option>
+            ))}
+          </optgroup>
+          <optgroup label="BIPA / CEFR">
+            {BIPA_CEFR_LEVELS.map((lvl) => (
+              <option key={lvl} value={lvl}>{lvl}</option>
+            ))}
+          </optgroup>
+        </select>
         <span className="text-xs text-sanzar-muted">
           Showing {entries.length.toLocaleString()} {hskFilter ? `${hskFilter} ` : ''}entries (up to 300 per view)
         </span>
@@ -668,8 +713,21 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
           <input value={f.part_of_speech} onChange={(e) => setF({ ...f, part_of_speech: e.target.value })} placeholder="noun / verb / adj" className="sanzar-input text-sm" />
         </label>
         <label className="space-y-1">
-          <span>HSK / Level tag</span>
-          <input value={f.hsk_level} onChange={(e) => setF({ ...f, hsk_level: e.target.value })} placeholder="HSK 1 / Core" className="sanzar-input text-sm" />
+          <span>{getDictionaryLanguage(f.language)?.levelLabel ?? 'Level'}</span>
+          <select
+            value={f.hsk_level}
+            onChange={(e) => setF({ ...f, hsk_level: e.target.value })}
+            className="sanzar-input text-sm"
+          >
+            <option value="">None</option>
+            {(getDictionaryLanguage(f.language)?.levels ?? [...HSK_LEVELS, ...CEFR_LEVELS, ...BIPA_CEFR_LEVELS]).map((lvl) => (
+              <option key={lvl} value={lvl}>{lvl}</option>
+            ))}
+            {f.hsk_level &&
+              !(getDictionaryLanguage(f.language)?.levels ?? [...HSK_LEVELS, ...CEFR_LEVELS, ...BIPA_CEFR_LEVELS]).includes(f.hsk_level) && (
+                <option value={f.hsk_level}>{f.hsk_level}</option>
+              )}
+          </select>
         </label>
         <label className="space-y-1">
           <span>Status</span>

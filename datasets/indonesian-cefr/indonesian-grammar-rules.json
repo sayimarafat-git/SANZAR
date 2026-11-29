@@ -7,7 +7,7 @@
     "explanation": "Standard Indonesian follows Subject-Verb-Object order with no verb conjugation for tense or person. Time words clarify when an action happens.",
     "example": "Saya membaca buku setiap malam.",
     "example_translation": "I read a book every night.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 1
   },
   {
@@ -18,7 +18,7 @@
     "explanation": "Use 'tidak' before verbs and adjectives (tidak makan, tidak mahal). Use 'bukan' before nouns and noun phrases (bukan guru, bukan buku saya).",
     "example": "Dia bukan dokter; dia tidak bekerja di rumah sakit.",
     "example_translation": "He is not a doctor; he does not work at a hospital.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 2
   },
   {
@@ -29,7 +29,7 @@
     "explanation": "Indonesian verbs do not change form for tense. Place 'sudah' (already), 'belum' (not yet), 'sedang' (currently), or 'akan' (will) directly before the verb.",
     "example": "Saya sudah makan, tetapi adik belum makan.",
     "example_translation": "I have already eaten, but younger sibling has not eaten yet.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 3
   },
   {
@@ -40,7 +40,7 @@
     "explanation": "Use 'di' for location (at/in), 'ke' for destination (to), and 'dari' for origin (from). Always write a space between the preposition and place noun (di rumah, not dirumah).",
     "example": "Saya pergi ke kampus dari rumah.",
     "example_translation": "I go to campus from home.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 4
   },
   {
@@ -51,7 +51,7 @@
     "explanation": "Both mean 'we', but 'kita' includes the person you are speaking to, whereas 'kami' excludes the listener.",
     "example": "Kami berangkat sekarang. Sampai jumpa, semoga kita bertemu lagi!",
     "example_translation": "We (excluding you) are leaving now. See you, hope we (all) meet again!",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 5
   },
   {
@@ -62,7 +62,7 @@
     "explanation": "Adjectives, possessives, and demonstratives ('ini' this, 'itu' that) come AFTER the noun they modify.",
     "example": "Buku baru saya itu sangat menarik.",
     "example_translation": "That new book of mine is very interesting.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 6
   },
   {
@@ -73,7 +73,7 @@
     "explanation": "Place 'Apakah' at the start of a declarative sentence to form a polite yes/no question. In casual speech, rising intonation alone is common.",
     "example": "Apakah Anda tinggal di Jakarta?",
     "example_translation": "Do you live in Jakarta?",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 7
   },
   {
@@ -84,7 +84,7 @@
     "explanation": "Use 'ada' to express existence ('there is/are') or presence. In informal speech, it can also mean 'to have'.",
     "example": "Di meja ada dua gelas air.",
     "example_translation": "On the table there are two glasses of water.",
-    "level_tag": "A1",
+    "level_tag": "BIPA 1 / A1",
     "sort": 8
   },
   {
@@ -95,7 +95,7 @@
     "explanation": "Use 'yang' ('that/which/who') to introduce descriptive clauses or emphasize a specific adjective.",
     "example": "Pelajar yang rajin akan cepat maju.",
     "example_translation": "Students who are diligent will progress quickly.",
-    "level_tag": "A2",
+    "level_tag": "BIPA 2 / A2",
     "sort": 9
   },
   {
@@ -106,7 +106,7 @@
     "explanation": "Doubling a noun (buku-buku, teman-teman) indicates explicit plurality or variety. Do not double the noun when a number or 'banyak' already precedes it.",
     "example": "Anak-anak bermain di taman, dan ada tiga kucing.",
     "example_translation": "The children play in the park, and there are three cats.",
-    "level_tag": "A2",
+    "level_tag": "BIPA 2 / A2",
     "sort": 10
   },
   {
@@ -117,7 +117,7 @@
     "explanation": "The prefix 'ber-' forms intransitive verbs meaning 'to have', 'to wear', or 'to perform an activity' (berjalan, berbicara, belajar).",
     "example": "Mereka berbicara tentang rencana liburan.",
     "example_translation": "They are talking about vacation plans.",
-    "level_tag": "A2",
+    "level_tag": "BIPA 2 / A2",
     "sort": 11
   },
   {
@@ -128,7 +128,7 @@
     "explanation": "The 'meN-' prefix creates active transitive verbs. Its nasal sound assimilates to the root's first letter, and initial p/t/k/s normally drops (tulis → menulis, baca → membaca).",
     "example": "Ibu memasak sup dan ayah membaca koran.",
     "example_translation": "Mother cooks soup and father reads the newspaper.",
-    "level_tag": "B1",
+    "level_tag": "BIPA 3 / B1",
     "sort": 12
   },
   {
@@ -139,7 +139,7 @@
     "explanation": "Replace 'meN-' with 'di-' (written without a space before the verb!) to form the 3rd-person passive voice, optionally followed by 'oleh' (by).",
     "example": "Buku ini ditulis oleh penulis terkenal.",
     "example_translation": "This book was written by a famous author.",
-    "level_tag": "B1",
+    "level_tag": "BIPA 3 / B1",
     "sort": 13
   },
   {
@@ -150,7 +150,7 @@
     "explanation": "Attach '-nya' to a noun to mean 'his/her/its' or 'the (specific/known)'. On adjectives or verbs, it can nominalize the word.",
     "example": "Rumahnya dekat pasar, dan udaranya sejuk.",
     "example_translation": "His/her house is near the market, and the air is cool.",
-    "level_tag": "B1",
+    "level_tag": "BIPA 3 / B1",
     "sort": 14
   },
   {
@@ -161,7 +161,7 @@
     "explanation": "Use 'lebih + adj + daripada' for 'more ... than', and 'paling + adj' or prefix 'ter-' for 'the most ...'.",
     "example": "Kereta lebih cepat daripada bus, tetapi pesawat paling cepat.",
     "example_translation": "Trains are faster than buses, but planes are the fastest.",
-    "level_tag": "B1",
+    "level_tag": "BIPA 3 / B1",
     "sort": 15
   },
   {
@@ -172,7 +172,7 @@
     "explanation": "Besides superlatives, 'ter-' on verbs expresses accidental/unintentional actions or a resulting state (terbuka = open, tertidur = fell asleep).",
     "example": "Pintu kelas terbuka karena angin kencang.",
     "example_translation": "The classroom door opened because of the strong wind.",
-    "level_tag": "B1",
+    "level_tag": "BIPA 3 / B1",
     "sort": 16
   },
   {
@@ -183,7 +183,7 @@
     "explanation": "'ke-...-an' forms state/quality nouns (kesehatan = health, kebebasan = freedom), while 'peN-...-an' forms process nouns (pendidikan = education, penelitian = research).",
     "example": "Pendidikan dan kesehatan adalah kunci kemajuan.",
     "example_translation": "Education and health are the keys to progress.",
-    "level_tag": "B2",
+    "level_tag": "BIPA 4 / B2",
     "sort": 17
   },
   {
@@ -194,7 +194,7 @@
     "explanation": "Adding '-kan' to a verb often makes it causative ('make something become X': menjelaskan = make clear/explain) or benefactive ('do X for someone').",
     "example": "Guru menjelaskan materi baru kepada siswa.",
     "example_translation": "The teacher explained the new material to the students.",
-    "level_tag": "B2",
+    "level_tag": "BIPA 4 / B2",
     "sort": 18
   },
   {
@@ -205,7 +205,7 @@
     "explanation": "Use 'walaupun/meskipun' (although) to introduce contrast, 'sehingga' (so that/resulting in) for consequence, and 'namun' (however) at the start of a formal clause.",
     "example": "Walaupun hujan deras, acara tetap berlangsung sehingga semua peserta puas.",
     "example_translation": "Although it rained heavily, the event still took place so all participants were satisfied.",
-    "level_tag": "B2",
+    "level_tag": "BIPA 4 / B2",
     "sort": 19
   },
   {
@@ -216,7 +216,887 @@
     "explanation": "Use 'orang' for people (tiga orang guru), 'ekor' for animals (dua ekor kucing), and 'buah' for general objects/fruits (sebuah buku).",
     "example": "Saya membeli sebuah kamus dan dua buah apel.",
     "example_translation": "I bought one dictionary and two apples.",
-    "level_tag": "A2",
+    "level_tag": "BIPA 2 / A2",
     "sort": 20
+  },
+  {
+    "id": "id-gr-021",
+    "language": "id",
+    "pattern": "\\b(ini|itu)\\b",
+    "title": "Demonstratives 'ini' & 'itu' as Pronouns",
+    "explanation": "'Ini' (this) and 'itu' (that) can stand alone as sentence subjects, meaning 'this is' / 'that is' without a copula.",
+    "example": "Ini buku saya, itu tas kamu.",
+    "example_translation": "This is my book, that is your bag.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 21
+  },
+  {
+    "id": "id-gr-022",
+    "language": "id",
+    "pattern": "\\b(saya|aku|anda|kamu|beliau)\\b",
+    "title": "Pronoun Politeness Registers",
+    "explanation": "Use 'saya/Anda/Bapak/Ibu' in polite or formal settings, 'aku/kamu' with close friends, and 'beliau' for respected elders or leaders.",
+    "example": "Beliau adalah dosen senior di fakultas kami.",
+    "example_translation": "He/she (respected) is a senior lecturer in our faculty.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 22
+  },
+  {
+    "id": "id-gr-023",
+    "language": "id",
+    "pattern": "\\b(siapa|apa|kapan|di mana|mengapa|bagaimana)\\b",
+    "title": "Question Word Placement (In-Situ)",
+    "explanation": "Question words can appear either at the start of a question or in the exact slot where the answer belongs.",
+    "example": "Kamu mau pergi ke mana besok?",
+    "example_translation": "Where do you want to go tomorrow?",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 23
+  },
+  {
+    "id": "id-gr-024",
+    "language": "id",
+    "pattern": "\\bberapa\\b",
+    "title": "Asking Quantity, Age, Price, and Time with 'Berapa'",
+    "explanation": "Use 'berapa' for countable amounts, prices ('berapa harganya'), age ('berapa umur'), and clock time ('jam berapa').",
+    "example": "Jam berapa kelas bahasa Indonesia dimulai?",
+    "example_translation": "What time does the Indonesian class start?",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 24
+  },
+  {
+    "id": "id-gr-025",
+    "language": "id",
+    "pattern": "\\b(satu|dua|tiga|sepuluh|seratus|seribu)\\b",
+    "title": "Cardinal Numbers & 'se-' for One",
+    "explanation": "Numbers precede nouns. For tens, hundreds, and thousands, 'satu' contracts to prefix 'se-' (sepuluh = 10, seratus = 100, seribu = 1000).",
+    "example": "Ada seratus siswa di aula sekolah.",
+    "example_translation": "There are one hundred students in the school hall.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 25
+  },
+  {
+    "id": "id-gr-026",
+    "language": "id",
+    "pattern": "\\b(pertama|kedua|ketiga|ke-)\\b",
+    "title": "Ordinal Numbers with Prefix 'ke-'",
+    "explanation": "Attach 'ke-' to a number to form ordinals ('kedua' = second, 'ketiga' = third); 'first' is irregular: 'pertama'.",
+    "example": "Ini adalah pelajaran ketiga minggu ini.",
+    "example_translation": "This is the third lesson this week.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 26
+  },
+  {
+    "id": "id-gr-027",
+    "language": "id",
+    "pattern": "\\b(jangan|janganlah)\\b",
+    "title": "Negative Commands with 'Jangan'",
+    "explanation": "Place 'jangan' before a verb or adjective to form a prohibition ('do not ...'). Add '-lah' to soften the tone.",
+    "example": "Jangan lupa mengerjakan latihan di rumah.",
+    "example_translation": "Do not forget to do the exercises at home.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 27
+  },
+  {
+    "id": "id-gr-028",
+    "language": "id",
+    "pattern": "\\b(tolong|silakan|mohon|coba)\\b",
+    "title": "Polite Imperatives (tolong / silakan / mohon)",
+    "explanation": "Use 'tolong' to ask for help, 'silakan' to invite someone to do something, and 'mohon' for formal requests.",
+    "example": "Tolong ulangi kalimat itu sekali lagi.",
+    "example_translation": "Please repeat that sentence one more time.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 28
+  },
+  {
+    "id": "id-gr-029",
+    "language": "id",
+    "pattern": "\\b(mau|ingin|hendak)\\b",
+    "title": "Expressing Desire (mau / ingin / hendak)",
+    "explanation": "'Mau' is conversational, 'ingin' is polite/standard, and 'hendak' is formal/literary for 'want to / intend to'.",
+    "example": "Saya ingin belajar menulis surat resmi.",
+    "example_translation": "I want to learn to write formal letters.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 29
+  },
+  {
+    "id": "id-gr-030",
+    "language": "id",
+    "pattern": "\\b(bisa|dapat|mampu)\\b",
+    "title": "Expressing Ability (bisa / dapat / mampu)",
+    "explanation": "'Bisa' is everyday 'can', 'dapat' is standard/formal 'can/may', and 'mampu' emphasizes capability or endurance.",
+    "example": "Anda dapat mengunduh materi ini secara gratis.",
+    "example_translation": "You can download this material for free.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 30
+  },
+  {
+    "id": "id-gr-031",
+    "language": "id",
+    "pattern": "\\b(boleh|dilarang)\\b",
+    "title": "Permission & Prohibition (boleh / tidak boleh)",
+    "explanation": "Use 'boleh' for permission ('may / allowed to') and 'tidak boleh' or 'dilarang' for 'not allowed / forbidden'.",
+    "example": "Apakah saya boleh bertanya sekarang?",
+    "example_translation": "May I ask a question now?",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 31
+  },
+  {
+    "id": "id-gr-032",
+    "language": "id",
+    "pattern": "\\b(harus|perlu|wajib|sebaiknya)\\b",
+    "title": "Obligation & Advice (harus / perlu / sebaiknya)",
+    "explanation": "'Harus' means 'must', 'perlu' means 'need to', 'wajib' means 'mandatory', and 'sebaiknya' gives soft advice ('should').",
+    "example": "Sebaiknya kita beristirahat sebelum ujian.",
+    "example_translation": "We should rest before the exam.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 32
+  },
+  {
+    "id": "id-gr-033",
+    "language": "id",
+    "pattern": "\\b(sangat|sekali|amat|terlalu|agak|cukup)\\b",
+    "title": "Degree Adverbs (sangat / sekali / terlalu / cukup)",
+    "explanation": "'Sangat', 'terlalu' (too), 'agak' (rather), and 'cukup' (quite) precede adjectives; 'sekali' (very) follows the adjective.",
+    "example": "Kopi ini enak sekali, tetapi agak manis.",
+    "example_translation": "This coffee is very delicious, though a bit sweet.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 33
+  },
+  {
+    "id": "id-gr-034",
+    "language": "id",
+    "pattern": "\\b(dan|atau|serta)\\b",
+    "title": "Coordinating Conjunctions (dan / atau / serta)",
+    "explanation": "'Dan' joins equal items ('and'), 'atau' offers choices ('or'), and 'serta' formally adds a final item in a list.",
+    "example": "Kami belajar membaca, menulis, serta berbicara.",
+    "example_translation": "We study reading, writing, as well as speaking.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 34
+  },
+  {
+    "id": "id-gr-035",
+    "language": "id",
+    "pattern": "\\b(punya|memiliki|mempunyai)\\b",
+    "title": "Expressing Possession (punya / memiliki)",
+    "explanation": "Use 'punya' in casual speech and 'memiliki' or 'mempunyai' in formal writing to express 'to have / own'.",
+    "example": "Perpustakaan ini memiliki ribuan buku digital.",
+    "example_translation": "This library has thousands of digital books.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 35
+  },
+  {
+    "id": "id-gr-036",
+    "language": "id",
+    "pattern": "\\b(adalah|ialah)\\b",
+    "title": "Optional Copula 'adalah' / 'ialah'",
+    "explanation": "Indonesian usually omits 'to be', but 'adalah' (formal) or 'ialah' links a subject to a long noun definition.",
+    "example": "Bahasa Indonesia adalah bahasa pemersatu bangsa.",
+    "example_translation": "Indonesian is the unifying language of the nation.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 36
+  },
+  {
+    "id": "id-gr-037",
+    "language": "id",
+    "pattern": "\\b(pada|dalam|untuk|dengan|tentang)\\b",
+    "title": "Essential Abstract Prepositions",
+    "explanation": "Use 'pada' for dates/times, 'dalam' for inside/abstract contexts, 'untuk' for purpose, 'dengan' for 'with', and 'tentang' for 'about'.",
+    "example": "Kami berdiskusi tentang budaya dengan antusias.",
+    "example_translation": "We discussed culture enthusiastically.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 37
+  },
+  {
+    "id": "id-gr-038",
+    "language": "id",
+    "pattern": "\\b(di atas|di bawah|di depan|di belakang|di samping)\\b",
+    "title": "Spatial Preposition Phrases",
+    "explanation": "Combine 'di/ke/dari' with location nouns ('atas' top, 'bawah' under, 'depan' front, 'belakang' back, 'samping' beside).",
+    "example": "Kamus itu terletak di atas meja belajar.",
+    "example_translation": "That dictionary is located on top of the study desk.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 38
+  },
+  {
+    "id": "id-gr-039",
+    "language": "id",
+    "pattern": "\\b(kemarin|hari ini|besok|lusa|tadi|nanti)\\b",
+    "title": "Core Time Adverbs",
+    "explanation": "Time adverbs ('kemarin' yesterday, 'tadi' earlier, 'nanti' later, 'besok' tomorrow) replace verb tense inflections.",
+    "example": "Tadi pagi saya berlari, nanti sore saya belajar.",
+    "example_translation": "Earlier this morning I ran; later this afternoon I will study.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 39
+  },
+  {
+    "id": "id-gr-040",
+    "language": "id",
+    "pattern": "\\b(selalu|sering|kadang|jarang|tidak pernah)\\b",
+    "title": "Frequency Adverbs",
+    "explanation": "Place frequency adverbs before the predicate: 'selalu' (always), 'sering' (often), 'jarang' (rarely), 'tidak pernah' (never).",
+    "example": "Saya tidak pernah melewatkan latihan harian.",
+    "example_translation": "I never miss daily practice.",
+    "level_tag": "BIPA 1 / A1",
+    "sort": 40
+  },
+  {
+    "id": "id-gr-041",
+    "language": "id",
+    "pattern": "\\b(pernah|belum pernah)\\b",
+    "title": "Experiential Aspect 'pernah' (Ever / Have Done)",
+    "explanation": "Use 'pernah' before a verb to say someone has had an experience, and 'belum pernah' for 'have never yet'.",
+    "example": "Apakah kamu pernah mengunjungi Yogyakarta?",
+    "example_translation": "Have you ever visited Yogyakarta?",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 41
+  },
+  {
+    "id": "id-gr-042",
+    "language": "id",
+    "pattern": "\\b(masih|lagi|sudah tidak)\\b",
+    "title": "Continuative 'masih' vs. 'sudah tidak ... lagi'",
+    "explanation": "'Masih' means 'still'; its negative counterpart 'sudah tidak ... lagi' means 'no longer / not anymore'.",
+    "example": "Dia masih belajar di kampus, sudah tidak bekerja lagi.",
+    "example_translation": "She still studies on campus and no longer works.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 42
+  },
+  {
+    "id": "id-gr-043",
+    "language": "id",
+    "pattern": "\\b(baru|baru saja)\\b",
+    "title": "Recent Past with 'baru saja' (Just)",
+    "explanation": "Place 'baru' or 'baru saja' directly before a verb to express an action that just happened moments ago.",
+    "example": "Kereta baru saja tiba di peron dua.",
+    "example_translation": "The train just arrived at platform two.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 43
+  },
+  {
+    "id": "id-gr-044",
+    "language": "id",
+    "pattern": "\\b(sambil|seraya)\\b",
+    "title": "Simultaneous Actions with 'sambil'",
+    "explanation": "Use 'sambil' when the same subject performs two actions at the exact same time.",
+    "example": "Dia mendengarkan rekaman sambil mencatat kosakata.",
+    "example_translation": "He listens to recordings while jotting down vocabulary.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 44
+  },
+  {
+    "id": "id-gr-045",
+    "language": "id",
+    "pattern": "\\b(ketika|saat|waktu|sewaktu)\\b",
+    "title": "Temporal Clauses (ketika / saat)",
+    "explanation": "Use 'ketika' or 'saat' ('when') to introduce a background event in time; 'saat' can also be followed by a noun.",
+    "example": "Ketika hujan turun, kami berteduh di perpustakaan.",
+    "example_translation": "When the rain fell, we took shelter in the library.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 45
+  },
+  {
+    "id": "id-gr-046",
+    "language": "id",
+    "pattern": "\\b(sebelum|sesudah|setelah)\\b",
+    "title": "Sequence Connectors (sebelum / setelah)",
+    "explanation": "Use 'sebelum' (before) and 'setelah/sesudah' (after) before either a verb phrase or a full clause.",
+    "example": "Setelah membaca teks, jawablah pertanyaan berikut.",
+    "example_translation": "After reading the text, answer the following questions.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 46
+  },
+  {
+    "id": "id-gr-047",
+    "language": "id",
+    "pattern": "\\b(selama|sejak|sampai|hingga)\\b",
+    "title": "Duration & Time Span (selama / sejak / sampai)",
+    "explanation": "'Selama' means 'for/during', 'sejak' means 'since', and 'sampai/hingga' means 'until'.",
+    "example": "Saya tinggal di sini sejak tahun lalu sampai sekarang.",
+    "example_translation": "I have lived here since last year until now.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 47
+  },
+  {
+    "id": "id-gr-048",
+    "language": "id",
+    "pattern": "\\b(supaya|agar|untuk)\\b",
+    "title": "Purpose Clauses (supaya / agar / untuk)",
+    "explanation": "Use 'untuk' + verb when both clauses share the same subject; use 'supaya' or 'agar' when introducing a full clause with a subject.",
+    "example": "Guru berbicara pelan agar semua siswa mengerti.",
+    "example_translation": "The teacher speaks slowly so that all students understand.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 48
+  },
+  {
+    "id": "id-gr-049",
+    "language": "id",
+    "pattern": "\\b(kalau|jika|apabila|bila)\\b",
+    "title": "Conditional Clauses (kalau / jika / apabila)",
+    "explanation": "'Kalau' is everyday 'if', 'jika' is standard, and 'apabila' is formal. The result clause may optionally start with 'maka'.",
+    "example": "Jika kamu berlatih rutin, kemampuanmu akan meningkat.",
+    "example_translation": "If you practice regularly, your skill will improve.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 49
+  },
+  {
+    "id": "id-gr-050",
+    "language": "id",
+    "pattern": "\\b(sama .* dengan|se[a-z]+)\\b",
+    "title": "Equative Comparisons (sama ... dengan / se-)",
+    "explanation": "Express 'as + adj + as' using 'sama + adj + -nya dengan' or prefix 'se- + adj' (setinggi = as tall as).",
+    "example": "Tas ini sama beratnya dengan tas kamu.",
+    "example_translation": "This bag is as heavy as your bag.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 50
+  },
+  {
+    "id": "id-gr-051",
+    "language": "id",
+    "pattern": "\\b(kurang|lebih sedikit)\\b",
+    "title": "Inferiority Comparisons with 'kurang'",
+    "explanation": "Use 'kurang + adjective' to soften criticism ('less ... / not quite ...') instead of blunt 'tidak'.",
+    "example": "Penjelasan itu kurang jelas bagi pemula.",
+    "example_translation": "That explanation is not clear enough for beginners.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 51
+  },
+  {
+    "id": "id-gr-052",
+    "language": "id",
+    "pattern": "\\b(masing-masing|setiap|tiap|semua|seluruh)\\b",
+    "title": "Quantifiers (setiap / semua / seluruh / masing-masing)",
+    "explanation": "'Setiap' means 'each/every', 'semua' means 'all (countable)', 'seluruh' means 'the entire/whole', and 'masing-masing' means 'respectively'.",
+    "example": "Setiap peserta membawa buku catatan masing-masing.",
+    "example_translation": "Each participant brings their own notebook.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 52
+  },
+  {
+    "id": "id-gr-053",
+    "language": "id",
+    "pattern": "\\b(beberapa|banyak|sedikit|sebagian)\\b",
+    "title": "Indefinite Quantifiers",
+    "explanation": "Place 'beberapa' (several), 'banyak' (many/much), 'sedikit' (a little/few), or 'sebagian' (part of) directly before a singular noun.",
+    "example": "Beberapa mahasiswa memilih kursus bahasa Mandarin.",
+    "example_translation": "Several university students chose the Mandarin course.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 53
+  },
+  {
+    "id": "id-gr-054",
+    "language": "id",
+    "pattern": "\\b(seseorang|sesuatu|siapa pun|apa pun)\\b",
+    "title": "Indefinite Pronouns (seseorang / sesuatu / ... pun)",
+    "explanation": "'Seseorang' = someone, 'sesuatu' = something; add 'pun' to question words for 'anyone/anything/anywhere' (siapa pun, apa pun, di mana pun).",
+    "example": "Siapa pun boleh belajar di platform ini.",
+    "example_translation": "Anyone may study on this platform.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 54
+  },
+  {
+    "id": "id-gr-055",
+    "language": "id",
+    "pattern": "\\b(sendiri|diri sendiri)\\b",
+    "title": "Reflexive 'diri' & Emphatic 'sendiri'",
+    "explanation": "'Sendiri' after a pronoun means 'oneself / alone'; 'diri sendiri' acts as the reflexive object ('myself/yourself').",
+    "example": "Dia belajar bahasa asing dengan usahanya sendiri.",
+    "example_translation": "She learned a foreign language through her own effort.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 55
+  },
+  {
+    "id": "id-gr-056",
+    "language": "id",
+    "pattern": "\\b(saling|satu sama lain)\\b",
+    "title": "Reciprocal Actions with 'saling'",
+    "explanation": "Place 'saling' before a verb (or use 'ber-...-an') to show mutual action ('each other').",
+    "example": "Para siswa saling membantu saat belajar kelompok.",
+    "example_translation": "The students help each other during group study.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 56
+  },
+  {
+    "id": "id-gr-057",
+    "language": "id",
+    "pattern": "\\b-lah\\b",
+    "title": "Emphatic & Softening Particle '-lah'",
+    "explanation": "Attach '-lah' to imperatives to sound warm and polite ('duduklah' = please sit) or to a fronted predicate for narrative emphasis.",
+    "example": "Bacalah petunjuk soal dengan teliti.",
+    "example_translation": "Please read the question instructions carefully.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 57
+  },
+  {
+    "id": "id-gr-058",
+    "language": "id",
+    "pattern": "\\b-kah\\b",
+    "title": "Formal Question Particle '-kah'",
+    "explanation": "Attach '-kah' to the focused element at the start of a formal yes/no question (e.g. 'benarkah', 'sudahkah', 'mungkinkah').",
+    "example": "Sudahkah Anda memeriksa hasil ujian?",
+    "example_translation": "Have you checked the exam results yet?",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 58
+  },
+  {
+    "id": "id-gr-059",
+    "language": "id",
+    "pattern": "\\bpun\\b",
+    "title": "Additive & Concessive Particle 'pun'",
+    "explanation": "'Pun' means 'also/even' and is written separately from the preceding word except in fixed conjunctions (walaupun, meskipun, maupun).",
+    "example": "Anak kecil pun bisa memahami aturan ini.",
+    "example_translation": "Even a young child can understand this rule.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 59
+  },
+  {
+    "id": "id-gr-060",
+    "language": "id",
+    "pattern": "\\b(se[a-z]+)\\b",
+    "title": "Prefix 'se-' (One / Same / Whole)",
+    "explanation": "Prefix 'se-' means 'one' with classifiers (sebuah), 'same' (sekelas = same class), or 'the whole' (sehari = all day).",
+    "example": "Kami berdiskusi selama sehari penuh.",
+    "example_translation": "We discussed for an entire day.",
+    "level_tag": "BIPA 2 / A2",
+    "sort": 60
+  },
+  {
+    "id": "id-gr-061",
+    "language": "id",
+    "pattern": "\\b(saya|kami|kita|anda|kamu)\\s+[a-z]+\\b",
+    "title": "Passive Voice Type 2 (1st & 2nd Person Passive)",
+    "explanation": "When the agent is 1st or 2nd person (saya/aku/kami/kita/kamu/Anda), do NOT use 'di-': place Object + Pronoun + bare verb stem!",
+    "example": "Buku itu sudah saya baca kemarin.",
+    "example_translation": "That book has already been read by me yesterday.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 61
+  },
+  {
+    "id": "id-gr-062",
+    "language": "id",
+    "pattern": "\\b(me[a-z]+i|di[a-z]+i)\\b",
+    "title": "Locative & Repetitive Suffix '-i'",
+    "explanation": "Suffix '-i' turns a verb's object into a location/recipient (mendatangi = visit, mengirimi = send to someone) or signals repeated action (memukuli).",
+    "example": "Mereka mengunjungi museum sejarah kota.",
+    "example_translation": "They visited the city history museum.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 62
+  },
+  {
+    "id": "id-gr-063",
+    "language": "id",
+    "pattern": "\\b(kan|i)\\b",
+    "title": "Contrast: Suffix '-kan' vs. Suffix '-i'",
+    "explanation": "With '-kan', the direct object is the thing moved/given ('mengirimkan surat kepada Ibu'); with '-i', the direct object is the recipient ('mengirimi Ibu surat').",
+    "example": "Dia mengirimkan paket kepada temannya / Dia mengirimi temannya paket.",
+    "example_translation": "He sent a package to his friend.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 63
+  },
+  {
+    "id": "id-gr-064",
+    "language": "id",
+    "pattern": "\\b(pe[a-z]+)\\b",
+    "title": "Agent & Instrument Prefix 'peN-'",
+    "explanation": "Prefix 'peN-' derives the doer of an action ('penulis' = writer, 'pelajar' = learner) or an instrument ('penggaris' = ruler) following meN- nasal assimilation.",
+    "example": "Penulis buku ini adalah seorang peneliti bahasa.",
+    "example_translation": "The author of this book is a language researcher.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 64
+  },
+  {
+    "id": "id-gr-065",
+    "language": "id",
+    "pattern": "\\b[a-z]+an\\b",
+    "title": "Result & Collective Noun Suffix '-an'",
+    "explanation": "Suffix '-an' attached to verbs creates the result/object of the action ('makanan' = food, 'tulisan' = writing, 'minuman' = drink).",
+    "example": "Tulisan tanganmu sangat rapi dan mudah dibaca.",
+    "example_translation": "Your handwriting is very neat and easy to read.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 65
+  },
+  {
+    "id": "id-gr-066",
+    "language": "id",
+    "pattern": "\\bber[a-z]+an\\b",
+    "title": "Reciprocal & Irregular Plural Circumfix 'ber-...-an'",
+    "explanation": "'ber-...-an' expresses reciprocal action ('berkenalan' = get acquainted) or multiple subjects doing something scattered ('berjatuhan' = falling everywhere).",
+    "example": "Kami berkenalan di seminar internasional.",
+    "example_translation": "We got acquainted at an international seminar.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 66
+  },
+  {
+    "id": "id-gr-067",
+    "language": "id",
+    "pattern": "\\bke[a-z]+an\\b",
+    "title": "Adversative Passive Circumfix 'ke-...-an'",
+    "explanation": "On verbs/adjectives, 'ke-...-an' expresses being adversely affected by an event ('kehujanan' = caught in rain, 'ketinggalan' = left behind, 'kesiangan' = overslept).",
+    "example": "Kami kehujanan di jalan pulang dari kampus.",
+    "example_translation": "We got caught in the rain on the way home from campus.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 67
+  },
+  {
+    "id": "id-gr-068",
+    "language": "id",
+    "pattern": "\\bmemper[a-z]+\\b",
+    "title": "Intensifying & Causative 'memper-' / 'memper-...-kan'",
+    "explanation": "'memper-' + adjective means 'to make more X' ('mempercepat' = accelerate, 'memperluas' = expand); 'memper-...-kan' forms formal transitive verbs.",
+    "example": "Latihan rutin akan mempercepat penguasaan kosakata.",
+    "example_translation": "Regular practice will accelerate vocabulary mastery.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 68
+  },
+  {
+    "id": "id-gr-069",
+    "language": "id",
+    "pattern": "\\bse[a-z]+nya\\b",
+    "title": "Adverbial Circumfix 'se-...-nya'",
+    "explanation": "'se- + adj/reduplicated adj + -nya' means 'as ... as possible' ('secepatnya' = as soon as possible, 'sebaik-baiknya' = as well as possible).",
+    "example": "Tolong kirimkan laporan itu secepatnya.",
+    "example_translation": "Please send that report as soon as possible.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 69
+  },
+  {
+    "id": "id-gr-070",
+    "language": "id",
+    "pattern": "\\bsecara\\b",
+    "title": "Manner Adverbs with 'secara + Adjective'",
+    "explanation": "Place 'secara' before an adjective to form formal English '-ly' adverbs ('secara efektif' = effectively, 'secara langsung' = directly).",
+    "example": "Materi dijelaskan secara sistematis dan ringkas.",
+    "example_translation": "The material is explained systematically and concisely.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 70
+  },
+  {
+    "id": "id-gr-071",
+    "language": "id",
+    "pattern": "\\bdengan\\b",
+    "title": "Manner Phrases with 'dengan + Adjective'",
+    "explanation": "Use 'dengan + adjective' to express how an action is performed ('dengan sabar' = patiently, 'dengan cepat' = quickly).",
+    "example": "Dia menjawab semua pertanyaan dengan tenang.",
+    "example_translation": "She answered all questions calmly.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 71
+  },
+  {
+    "id": "id-gr-072",
+    "language": "id",
+    "pattern": "\\b(bahwa)\\b",
+    "title": "Complement Clause Marker 'bahwa' (That)",
+    "explanation": "Use 'bahwa' after verbs of speaking, thinking, or knowing to introduce a reported fact or statement.",
+    "example": "Penelitian membuktikan bahwa latihan harian sangat efektif.",
+    "example_translation": "Research proves that daily practice is very effective.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 72
+  },
+  {
+    "id": "id-gr-073",
+    "language": "id",
+    "pattern": "\\b(tentang|mengenai|terhadap)\\b",
+    "title": "Topic & Target Prepositions (mengenai / terhadap)",
+    "explanation": "'Mengenai' is a formal synonym of 'tentang' (regarding); 'terhadap' marks an attitude or action directed toward something.",
+    "example": "Sikap positif terhadap kesalahan membantu kita berkembang.",
+    "example_translation": "A positive attitude toward mistakes helps us grow.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 73
+  },
+  {
+    "id": "id-gr-074",
+    "language": "id",
+    "pattern": "\\b(oleh karena itu|karena itu|sebab itu)\\b",
+    "title": "Cause-and-Effect Discourse Markers",
+    "explanation": "Use 'oleh karena itu' or 'karena itu' ('therefore') at the beginning of a sentence to state a logical conclusion.",
+    "example": "Kosakata ini sering muncul; oleh karena itu, hafalkan contohnya.",
+    "example_translation": "This vocabulary appears often; therefore, memorize its example.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 74
+  },
+  {
+    "id": "id-gr-075",
+    "language": "id",
+    "pattern": "\\b(padahal|sedangkan|sementara itu)\\b",
+    "title": "Contrast Connectors (padahal / sedangkan)",
+    "explanation": "'Sedangkan' contrasts two parallel facts ('whereas'); 'padahal' highlights an unexpected contradiction ('even though / when in fact').",
+    "example": "Dia terus belajar, padahal hari sudah sangat malam.",
+    "example_translation": "He kept studying, even though it was already very late at night.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 75
+  },
+  {
+    "id": "id-gr-076",
+    "language": "id",
+    "pattern": "\\b(selain|di samping|bahkan)\\b",
+    "title": "Additive Emphasis (selain / bahkan)",
+    "explanation": "Use 'selain' (besides/in addition to) to add information and 'bahkan' (even) to escalate a point.",
+    "example": "Dia fasih berbahasa Inggris, bahkan bisa berbahasa Mandarin.",
+    "example_translation": "She is fluent in English and can even speak Mandarin.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 76
+  },
+  {
+    "id": "id-gr-077",
+    "language": "id",
+    "pattern": "\\b(bukan hanya|melainkan|tetapi juga)\\b",
+    "title": "Correlative 'bukan hanya ... melainkan juga'",
+    "explanation": "Pair 'bukan hanya / tidak hanya' with 'melainkan juga / tetapi juga' for 'not only ... but also ...'.",
+    "example": "Kamus ini tidak hanya memuat arti, melainkan juga contoh kalimat.",
+    "example_translation": "This dictionary not only contains meanings, but also example sentences.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 77
+  },
+  {
+    "id": "id-gr-078",
+    "language": "id",
+    "pattern": "\\b(baik .* maupun)\\b",
+    "title": "Correlative 'baik ... maupun ...' (Both ... and ...)",
+    "explanation": "Use 'baik A maupun B' to include two balanced elements in formal Indonesian.",
+    "example": "Program ini terbuka baik bagi pemula maupun pelajar tingkat lanjut.",
+    "example_translation": "This program is open both to beginners and advanced learners.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 78
+  },
+  {
+    "id": "id-gr-079",
+    "language": "id",
+    "pattern": "\\b(semakin|makin)\\b",
+    "title": "Proportional Correlation 'semakin ... semakin ...'",
+    "explanation": "Use 'semakin A, semakin B' to express 'the more A, the more B'.",
+    "example": "Semakin sering berlatih, semakin lancar kamu berbicara.",
+    "example_translation": "The more often you practice, the more fluently you speak.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 79
+  },
+  {
+    "id": "id-gr-080",
+    "language": "id",
+    "pattern": "\\b(seolah-olah|seakan-akan|bagaikan)\\b",
+    "title": "Hypothetical Comparison (seolah-olah / seakan-akan)",
+    "explanation": "Use 'seolah-olah' or 'seakan-akan' to express 'as if / as though'.",
+    "example": "Dia berbicara seolah-olah sudah lama tinggal di Indonesia.",
+    "example_translation": "He speaks as if he has lived in Indonesia for a long time.",
+    "level_tag": "BIPA 3 / B1",
+    "sort": 80
+  },
+  {
+    "id": "id-gr-081",
+    "language": "id",
+    "pattern": "\\b(diper[a-z]+|diper[a-z]+kan)\\b",
+    "title": "Formal Passive 'diper-' / 'diper-...-kan'",
+    "explanation": "The passive counterpart of 'memper-'/'memper-...-kan' is 'diper-'/'diper-...-kan' (diperhatikan = paid attention to, diperluas = expanded).",
+    "example": "Kualitas materi terus diperbarui dan diperluas.",
+    "example_translation": "Material quality is continuously updated and expanded.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 81
+  },
+  {
+    "id": "id-gr-082",
+    "language": "id",
+    "pattern": "\\b(ber[a-z]+kan)\\b",
+    "title": "Base-Indicating Circumfix 'ber-...-kan'",
+    "explanation": "'ber-...-kan' means 'based on / having as X' ('berdasarkan' = based on, 'bermodalkan' = armed with).",
+    "example": "Keputusan ini diambil berdasarkan data yang akurat.",
+    "example_translation": "This decision was made based on accurate data.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 82
+  },
+  {
+    "id": "id-gr-083",
+    "language": "id",
+    "pattern": "\\b(ter[a-z]+kan)\\b",
+    "title": "Abilitative Passive 'ter-...-kan' (Can/Cannot Be Done)",
+    "explanation": "'tidak ter-...-kan' expresses that something cannot be done ('tidak terbayangkan' = unimaginable, 'tidak tergantikan' = irreplaceable).",
+    "example": "Manfaat membaca secara rutin tidak tergantikan.",
+    "example_translation": "The benefits of regular reading are irreplaceable.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 83
+  },
+  {
+    "id": "id-gr-084",
+    "language": "id",
+    "pattern": "\\b(se[a-z]+-?[a-z]*nya)\\b",
+    "title": "Nominalization with '-nya' on Verbs & Adjectives",
+    "explanation": "Attaching '-nya' to a verb or adjective turns an action or quality into a formal noun subject ('meningkatnya' = the increase of, 'pentingnya' = the importance of).",
+    "example": "Pentingnya disiplin terlihat dari hasil belajar.",
+    "example_translation": "The importance of discipline is seen in learning outcomes.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 84
+  },
+  {
+    "id": "id-gr-085",
+    "language": "id",
+    "pattern": "\\b(yang)\\b",
+    "title": "Cleft Focus Constructions with 'yang'",
+    "explanation": "Front a focused noun and follow it with 'yang + predicate' to emphasize who/what performed the action.",
+    "example": "Kamilah yang merancang jadwal belajar ini.",
+    "example_translation": "It was us who designed this study schedule.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 85
+  },
+  {
+    "id": "id-gr-086",
+    "language": "id",
+    "pattern": "\\b(yang mana|di mana|tempat)\\b",
+    "title": "Avoiding Calqued 'di mana' in Formal Relative Clauses",
+    "explanation": "In formal Indonesian, use 'tempat' (where/place) or 'yang di dalamnya' instead of overusing 'di mana' as a relative pronoun.",
+    "example": "Ini adalah ruang belajar tempat kami berdiskusi.",
+    "example_translation": "This is the study room where we hold discussions.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 86
+  },
+  {
+    "id": "id-gr-087",
+    "language": "id",
+    "pattern": "\\b(berupa|yakni|yaitu)\\b",
+    "title": "Appositive & Specification Markers (yaitu / yakni / berupa)",
+    "explanation": "Use 'yaitu' or 'yakni' ('namely') to enumerate items, and 'berupa' ('in the form of') to specify form or type.",
+    "example": "Latihan ini berupa soal pilihan ganda dan tanya jawab.",
+    "example_translation": "This exercise is in the form of multiple-choice questions and Q&A.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 87
+  },
+  {
+    "id": "id-gr-088",
+    "language": "id",
+    "pattern": "\\b(sehubungan dengan|terkait dengan|berkaitan dengan)\\b",
+    "title": "Formal Reference Openings",
+    "explanation": "Use 'sehubungan dengan' or 'terkait dengan' ('in connection with / regarding') to open formal announcements and essays.",
+    "example": "Sehubungan dengan ujian akhir, jadwal kelas disesuaikan.",
+    "example_translation": "In connection with the final exam, the class schedule is adjusted.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 88
+  },
+  {
+    "id": "id-gr-089",
+    "language": "id",
+    "pattern": "\\b(meskipun demikian|namun demikian|akan tetapi)\\b",
+    "title": "Sentence-Initial Formal Contrast",
+    "explanation": "Use 'Meskipun demikian' or 'Namun demikian' (followed by a comma) at the start of a new sentence to contrast with the previous sentence.",
+    "example": "Soal ini menantang. Namun demikian, sebagian besar siswa lulus.",
+    "example_translation": "This question is challenging. Nevertheless, most students passed.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 89
+  },
+  {
+    "id": "id-gr-090",
+    "language": "id",
+    "pattern": "\\b(alih-alih|daripada)\\b",
+    "title": "Substitution with 'alih-alih' (Instead of)",
+    "explanation": "Use 'alih-alih' (formal) or 'daripada' before a verb or noun to mean 'instead of'.",
+    "example": "Alih-alih menghafal tanpa konteks, bacalah contoh kalimatnya.",
+    "example_translation": "Instead of memorizing without context, read the example sentences.",
+    "level_tag": "BIPA 4 / B2",
+    "sort": 90
+  },
+  {
+    "id": "id-gr-091",
+    "language": "id",
+    "pattern": "\\b(demi|guna)\\b",
+    "title": "Formal Purpose Prepositions 'demi' & 'guna'",
+    "explanation": "'Demi' expresses 'for the sake of' (followed by a noun) and 'guna' expresses formal purpose ('in order to', followed by a verb).",
+    "example": "Materi ini disusun guna meningkatkan pemahaman pelajar.",
+    "example_translation": "This material was compiled in order to improve learner comprehension.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 91
+  },
+  {
+    "id": "id-gr-092",
+    "language": "id",
+    "pattern": "\\b(kendati|walau|biarpun|sekalipun)\\b",
+    "title": "High-Register Concessives (kendati / sekalipun)",
+    "explanation": "'Kendati' is formal journalistic/academic 'although'; 'sekalipun' means 'even if'.",
+    "example": "Kendati menghadapi keterbatasan waktu, penelitian tetap rampung.",
+    "example_translation": "Although facing time constraints, the research was still completed.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 92
+  },
+  {
+    "id": "id-gr-093",
+    "language": "id",
+    "pattern": "\\b(seandainya|andaikata|sekiranya)\\b",
+    "title": "Counterfactual Conditionals (seandainya / andaikata)",
+    "explanation": "Use 'seandainya' or 'andaikata' to express hypothetical or contrary-to-fact situations ('if only / supposing that').",
+    "example": "Seandainya waktu bisa diulang, saya akan mulai belajar lebih awal.",
+    "example_translation": "If time could be turned back, I would start studying earlier.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 93
+  },
+  {
+    "id": "id-gr-094",
+    "language": "id",
+    "pattern": "\\b(jangan sampai|agar tidak)\\b",
+    "title": "Preventive Clauses with 'jangan sampai'",
+    "explanation": "'Jangan sampai' introduces an undesirable outcome to be prevented ('lest / make sure ... doesn't').",
+    "example": "Periksa kembali jawabanmu jangan sampai ada yang terlewat.",
+    "example_translation": "Double-check your answers so that nothing is missed.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 94
+  },
+  {
+    "id": "id-gr-095",
+    "language": "id",
+    "pattern": "\\b(bukan berarti|tidak serta-merta)\\b",
+    "title": "Nuanced Academic Negation",
+    "explanation": "Use 'bukan berarti' ('does not mean') and 'tidak serta-merta' ('does not automatically') for precise argumentation.",
+    "example": "Hafal banyak kata bukan berarti otomatis fasih berbicara.",
+    "example_translation": "Memorizing many words does not mean automatically speaking fluently.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 95
+  },
+  {
+    "id": "id-gr-096",
+    "language": "id",
+    "pattern": "\\b(di satu sisi|di sisi lain)\\b",
+    "title": "Balanced Argumentation (di satu sisi ... di sisi lain)",
+    "explanation": "Structure two-sided essays using 'Di satu sisi, ... Di sisi lain, ...' ('On one hand ... On the other hand ...').",
+    "example": "Di satu sisi teknologi mempercepat akses; di sisi lain fokus perlu dijaga.",
+    "example_translation": "On one hand technology speeds up access; on the other hand focus must be maintained.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 96
+  },
+  {
+    "id": "id-gr-097",
+    "language": "id",
+    "pattern": "\\b(dengan demikian|oleh sebab itu|kesimpulannya)\\b",
+    "title": "Concluding Academic Transitions",
+    "explanation": "Use 'Dengan demikian,' ('Thus,') to draw an evidence-based inference from prior premises.",
+    "example": "Dengan demikian, integrasi kamus dan kuis memperkuat daya ingat.",
+    "example_translation": "Thus, integrating a dictionary and quizzes strengthens retention.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 97
+  },
+  {
+    "id": "id-gr-098",
+    "language": "id",
+    "pattern": "\\b(mengingat|menimbang|berhubung)\\b",
+    "title": "Participial Reason Clauses (mengingat / berhubung)",
+    "explanation": "'Mengingat' ('considering / given that') introduces a known factor justifying a decision.",
+    "example": "Mengingat jumlah pelajar terus bertambah, server perlu dioptimalkan.",
+    "example_translation": "Considering the number of learners keeps growing, the server needs optimization.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 98
+  },
+  {
+    "id": "id-gr-099",
+    "language": "id",
+    "pattern": "\\b(sebagaimana|seperti halnya)\\b",
+    "title": "Formal Analogies (sebagaimana / seperti halnya)",
+    "explanation": "'Sebagaimana' means 'as / just as' in formal prose; 'seperti halnya' means 'just like / similarly to'.",
+    "example": "Sebagaimana telah dijelaskan sebelumnya, imbuhan mengubah makna dasar.",
+    "example_translation": "As has been explained previously, affixes change the root meaning.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 99
+  },
+  {
+    "id": "id-gr-100",
+    "language": "id",
+    "pattern": "\\b(tidak lain|tiada lain|melainkan)\\b",
+    "title": "Rhetorical Emphasis 'tidak lain adalah / melainkan'",
+    "explanation": "Use 'tidak lain adalah' ('is none other than') for emphatic formal definition or conclusion.",
+    "example": "Tujuan utama pendidikan tidak lain adalah membangun kemandirian berpikir.",
+    "example_translation": "The main goal of education is none other than building independence of thought.",
+    "level_tag": "BIPA 5 / C1",
+    "sort": 100
   }
 ]

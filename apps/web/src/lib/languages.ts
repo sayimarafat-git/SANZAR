@@ -2,12 +2,22 @@ import type { DictLangCode, DictionaryEntry } from './models';
 
 export type WritingStudioKind = 'latin' | 'hanzi' | 'bangla';
 
+export const BIPA_CEFR_LEVELS: string[] = [
+  'BIPA 1 / A1',
+  'BIPA 2 / A2',
+  'BIPA 3 / B1',
+  'BIPA 4 / B2',
+  'BIPA 5 / C1',
+];
+
 export interface DictionaryLanguageMeta {
   code: DictLangCode;
   dbCode: string;
   label: string;
   nativeLabel: string;
   short: string;
+  levelLabel: string;
+  levels: string[];
   meaningTextClass: string;
   badgeClass: string;
   ttsLang: string;
@@ -26,6 +36,8 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     label: 'English',
     nativeLabel: 'English',
     short: 'EN',
+    levelLabel: 'CEFR Level',
+    levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     meaningTextClass: 'text-sky-600 dark:text-sky-400',
     badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25',
     ttsLang: 'en-US',
@@ -38,6 +50,8 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     label: 'Chinese',
     nativeLabel: '简体中文',
     short: '中文',
+    levelLabel: 'HSK Level',
+    levels: ['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'],
     meaningTextClass: 'text-emerald-600 dark:text-emerald-400',
     badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
     ttsLang: 'zh-CN',
@@ -50,6 +64,8 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     label: 'Bangla',
     nativeLabel: 'বাংলা',
     short: 'BN',
+    levelLabel: 'CEFR Level',
+    levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
     meaningTextClass: 'text-amber-600 dark:text-amber-400',
     badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
     ttsLang: 'bn-BD',
@@ -62,13 +78,15 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     label: 'Indonesian',
     nativeLabel: 'Bahasa Indonesia',
     short: 'ID',
+    levelLabel: 'BIPA / CEFR Level',
+    levels: BIPA_CEFR_LEVELS,
     meaningTextClass: 'text-rose-600 dark:text-rose-400',
     badgeClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25',
     ttsLang: 'id-ID',
     writingStudio: 'latin',
     alwaysVisible: false,
   },
-] as const;
+];
 
 export function getDictionaryLanguage(codeOrDbCode: string): DictionaryLanguageMeta | undefined {
   const normalized = codeOrDbCode.trim().toLowerCase();

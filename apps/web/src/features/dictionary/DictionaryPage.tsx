@@ -35,6 +35,7 @@ import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
 import { API_BASE, apiRequest, errorText } from '../../lib/api-client';
 import {
+  BIPA_CEFR_LEVELS,
   DICTIONARY_LANGUAGES,
   getDefaultTargetLang,
   getDictionaryLanguage,
@@ -81,9 +82,21 @@ const QUICK_SAMPLES: { text: string; hint: string; target: DictLangCode }[] = [
   { text: '学习', hint: 'HSK 1', target: 'en' },
 ];
 
-const HSK_OPTIONS = ['', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'];
-const CEFR_OPTIONS = ['', 'A1', 'A2', 'B1', 'B2', 'C1'];
-const ALL_LEVEL_OPTIONS = ['', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6', 'A1', 'A2', 'B1', 'B2', 'C1'];
+const ALL_LEVEL_OPTIONS = [
+  '',
+  'HSK 1',
+  'HSK 2',
+  'HSK 3',
+  'HSK 4',
+  'HSK 5',
+  'HSK 6',
+  'A1',
+  'A2',
+  'B1',
+  'B2',
+  'C1',
+  ...BIPA_CEFR_LEVELS,
+];
 const POS_OPTIONS = ['', 'noun', 'verb', 'adjective', 'adverb', 'phrase'];
 
 function langLabel(code: string): string {
@@ -502,6 +515,18 @@ export const DictionaryPage: React.FC = () => {
   const [langFilter, setLangFilter] = useState<'all' | DictLangCode>('all');
   const [hskFilter, setHskFilter] = useState('');
   const [posFilter, setPosFilter] = useState('');
+  const selectedLangMeta = langFilter !== 'all' ? getDictionaryLanguage(langFilter) : undefined;
+  const levelLabel = selectedLangMeta?.levelLabel ?? 'Level (HSK / CEFR / BIPA)';
+  const levelOptions = useMemo(
+    () => (selectedLangMeta ? ['', ...selectedLangMeta.levels] : ALL_LEVEL_OPTIONS),
+    [selectedLangMeta]
+  );
+
+  useEffect(() => {
+    if (hskFilter && !levelOptions.includes(hskFilter)) {
+      setHskFilter('');
+    }
+  }, [hskFilter, levelOptions]);
   const [showFilters, setShowFilters] = useState(false);
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -1672,7 +1697,16 @@ export const DictionaryPage: React.FC = () => {
                     <button
                       key={tab.k}
                       type="button"
-                      onClick={() => setLangFilter(tab.k)}
+                      onClick={() => {
+                        setLangFilter(tab.k);
+                        const nextLevels =
+                          tab.k === 'all'
+                            ? ALL_LEVEL_OPTIONS
+                            : ['', ...(getDictionaryLanguage(tab.k)?.levels ?? [])];
+                        if (hskFilter && !nextLevels.includes(hskFilter)) {
+                          setHskFilter('');
+                        }
+                      }}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
                         langFilter === tab.k
                           ? 'bg-sanzar-primary text-sanzar-onPrimary border-sanzar-primary'
@@ -1686,19 +1720,10 @@ export const DictionaryPage: React.FC = () => {
               </div>
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-sanzar-muted">
-                  {langFilter === 'zh-Hans'
-                    ? 'HSK Level'
-                    : langFilter === 'all'
-                      ? 'Level (HSK / CEFR)'
-                      : 'CEFR Level'}
+                  {levelLabel}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {(langFilter === 'zh-Hans'
-                    ? HSK_OPTIONS
-                    : langFilter === 'all'
-                      ? ALL_LEVEL_OPTIONS
-                      : CEFR_OPTIONS
-                  ).map((h) => (
+                  {levelOptions.map((h) => (
                     <button
                       key={h || 'all'}
                       type="button"
