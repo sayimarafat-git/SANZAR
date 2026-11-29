@@ -16,6 +16,7 @@ const CallbackPage = lazy(() => import('../features/auth/CallbackPage').then((m)
 const AdminDashboard = lazy(() => import('../features/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const PrivacyPolicyPage = lazy(() => import('../features/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const TermsPage = lazy(() => import('../features/legal/TermsPage').then((m) => ({ default: m.TermsPage })));
+const SettingsPage = lazy(() => import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 export const AppRouter: React.FC = () => {
   return (
@@ -43,7 +44,7 @@ export const AppRouter: React.FC = () => {
           <Route path="community" element={<CommunityPage />} />
           <Route path="tutor" element={<Navigate to="/" replace />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="settings" element={<ProfilePage />} />
+          <Route path="settings" element={<SettingsPage />} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />
           <Route path="forgot-password" element={<AuthPage mode="forgot" />} />

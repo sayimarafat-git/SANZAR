@@ -3,6 +3,7 @@ package com.sanzar.app.ui.components
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,6 +62,91 @@ fun BrandMark(
 }
 
 @Composable
+fun AmbientBackdrop(modifier: Modifier = Modifier) {
+    val palette = LocalSanzarPalette.current
+    Canvas(modifier = modifier.fillMaxSize().background(palette.bg)) {
+        val w = size.width
+        val h = size.height
+        val maxDim = maxOf(w, h)
+        if (!palette.isDark) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x3819B46B), Color.Transparent),
+                    center = Offset(w * 0.08f, h * 0.12f),
+                    radius = maxDim * 0.46f
+                ),
+                center = Offset(w * 0.08f, h * 0.12f),
+                radius = maxDim * 0.46f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x243D6BFF), Color.Transparent),
+                    center = Offset(w * 0.88f, h * 0.10f),
+                    radius = maxDim * 0.42f
+                ),
+                center = Offset(w * 0.88f, h * 0.10f),
+                radius = maxDim * 0.42f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x2EC6A46A), Color.Transparent),
+                    center = Offset(w * 0.82f, h * 0.88f),
+                    radius = maxDim * 0.48f
+                ),
+                center = Offset(w * 0.82f, h * 0.88f),
+                radius = maxDim * 0.48f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x29247754), Color.Transparent),
+                    center = Offset(w * 0.15f, h * 0.84f),
+                    radius = maxDim * 0.45f
+                ),
+                center = Offset(w * 0.15f, h * 0.84f),
+                radius = maxDim * 0.45f
+            )
+        } else {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x52176B4B), Color.Transparent),
+                    center = Offset(w * 0.10f, h * 0.10f),
+                    radius = maxDim * 0.50f
+                ),
+                center = Offset(w * 0.10f, h * 0.10f),
+                radius = maxDim * 0.50f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x381A86A0), Color.Transparent),
+                    center = Offset(w * 0.88f, h * 0.14f),
+                    radius = maxDim * 0.44f
+                ),
+                center = Offset(w * 0.88f, h * 0.14f),
+                radius = maxDim * 0.44f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x1FC6A46A), Color.Transparent),
+                    center = Offset(w * 0.82f, h * 0.85f),
+                    radius = maxDim * 0.48f
+                ),
+                center = Offset(w * 0.82f, h * 0.85f),
+                radius = maxDim * 0.48f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x6112392A), Color.Transparent),
+                    center = Offset(w * 0.15f, h * 0.88f),
+                    radius = maxDim * 0.48f
+                ),
+                center = Offset(w * 0.15f, h * 0.88f),
+                radius = maxDim * 0.48f
+            )
+        }
+    }
+}
+
+@Composable
 fun SanzarCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
@@ -68,13 +155,19 @@ fun SanzarCard(
 ) {
     val palette = LocalSanzarPalette.current
     val shape = RoundedCornerShape(SanzarRadius.LG.dp)
+    val glassBg = if (containerColor == palette.surface) {
+        palette.surface.copy(alpha = if (palette.isDark) 0.74f else 0.78f)
+    } else {
+        containerColor
+    }
+    val glassBorder = if (palette.isDark) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.75f)
     if (onClick != null) {
         Card(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = containerColor),
-            border = BorderStroke(1.dp, palette.border),
+            colors = CardDefaults.cardColors(containerColor = glassBg),
+            border = BorderStroke(1.dp, glassBorder),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             content = content
         )
@@ -82,8 +175,8 @@ fun SanzarCard(
         Card(
             modifier = modifier,
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = containerColor),
-            border = BorderStroke(1.dp, palette.border),
+            colors = CardDefaults.cardColors(containerColor = glassBg),
+            border = BorderStroke(1.dp, glassBorder),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             content = content
         )

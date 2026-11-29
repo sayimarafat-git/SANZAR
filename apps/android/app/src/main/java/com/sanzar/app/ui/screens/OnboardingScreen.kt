@@ -94,6 +94,13 @@ fun OnboardingScreen(
                                 onSelectLanguage("zh")
                             }
                         )
+                        DropdownMenuItem(
+                            text = { Text("Bahasa Indonesia") },
+                            onClick = {
+                                langMenuExpanded = false
+                                onSelectLanguage("id")
+                            }
+                        )
                     }
                 }
                 TextButton(onClick = onComplete) {

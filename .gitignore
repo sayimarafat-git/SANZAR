@@ -7,6 +7,7 @@ node_modules/
 **/dist
 **/out
 **/.gradle
+**/.kotlin
 **/Flutter/Generated.xcconfig
 **/Flutter/ephemeral
 *.tsbuildinfo

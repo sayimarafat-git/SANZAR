@@ -32,6 +32,7 @@ import {
 
 const HanziStrokeStudio = lazy(() => import('./HanziStrokeStudio'));
 import { useAuth } from '../../lib/auth-context';
+import { GUEST_UID } from '../../lib/guest-profile';
 import { useSettings } from '../../lib/settings-context';
 import { API_BASE, apiRequest, errorText } from '../../lib/api-client';
 import {
@@ -467,12 +468,14 @@ function buildAdhocEntry(target: string): DictionaryEntry {
 }
 
 export const DictionaryPage: React.FC = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, guestProfile } = useAuth();
   const { t, lang } = useSettings();
   const toast = useToast();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const uid = user?.uid || '';
+  const isGuest = !user;
+  const uid = user?.uid || GUEST_UID;
+  const effectiveProfile = profile ?? guestProfile;
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<'dictionary' | 'saved' | 'history'>(() => {
@@ -770,13 +773,8 @@ export const DictionaryPage: React.FC = () => {
     }
   }, [query]);
 
-  // Load & sync personal data with strict Firebase UID isolation
+  // Load & sync personal data (guests use local IndexedDB cache; signed-in users sync to cloud)
   useEffect(() => {
-    if (!uid) {
-      setSavedItems([]);
-      setHistoryItems([]);
-      return;
-    }
     let cancelled = false;
     void (async () => {
       const [localSaved, localHist] = await Promise.all([
@@ -787,6 +785,7 @@ export const DictionaryPage: React.FC = () => {
         setSavedItems(localSaved);
         setHistoryItems(localHist);
       }
+      if (isGuest) return;
       const [syncedSaved, syncedHist] = await Promise.all([
         syncSavedVocabulary(uid),
         syncTranslationHistory(uid),
@@ -799,7 +798,7 @@ export const DictionaryPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, isGuest]);
 
   const fetchDictionary = useCallback(
     async (cursor?: string | null) => {
@@ -874,12 +873,12 @@ export const DictionaryPage: React.FC = () => {
 
   const syncAndRefreshSaved = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['saved-vocabulary'] });
-    if (!uid) return;
+    if (isGuest) return;
     void syncSavedVocabulary(uid).then((synced) => {
       setSavedItems(synced);
       qc.setQueryData(['saved-vocabulary', uid], synced);
     });
-  }, [qc, uid]);
+  }, [qc, uid, isGuest]);
 
   const handleToggleSaveEntry = async (entry: DictionaryEntry) => {
     if (!uid) {
@@ -964,6 +963,10 @@ export const DictionaryPage: React.FC = () => {
   };
 
   const handleReportTranslationResult = async () => {
+    if (isGuest) {
+      toast('Sign in to report translations');
+      return;
+    }
     const sourceText = query.trim();
     if (!translation || !sourceText || reportingTranslation) return;
     const key = `${translation.sourceLanguage}:${translation.targetLanguage}:${sourceText}:${translation.translatedText}`;
@@ -998,10 +1001,11 @@ export const DictionaryPage: React.FC = () => {
   };
 
   const handleDeleteHistory = async (id: string) => {
-    if (!uid) return;
     await deleteLocalTranslationHistory(uid, id);
     setHistoryItems((prev) => prev.filter((x) => x.id !== id));
-    void syncTranslationHistory(uid).then(setHistoryItems);
+    if (!isGuest) {
+      void syncTranslationHistory(uid).then(setHistoryItems);
+    }
   };
 
   const [insights, setInsights] = useState<LanguageInsights | null>(null);
@@ -1107,7 +1111,9 @@ export const DictionaryPage: React.FC = () => {
                 `${x.source_language}::${x.target_language}::${x.source_text.trim().toLowerCase()}` !== dedupKey
             ),
           ]);
-          void syncTranslationHistory(uid).then(setHistoryItems);
+          if (!isGuest) {
+            void syncTranslationHistory(uid).then(setHistoryItems);
+          }
           setTranslating(false);
           return;
         }
@@ -1155,7 +1161,9 @@ export const DictionaryPage: React.FC = () => {
             `${x.source_language}::${x.target_language}::${x.source_text.trim().toLowerCase()}` !== dedupKey
         ),
       ]);
-      void syncTranslationHistory(uid).then(setHistoryItems);
+      if (!isGuest) {
+        void syncTranslationHistory(uid).then(setHistoryItems);
+      }
     } catch (e) {
       setTranslateError(errorText(e));
     } finally {
@@ -1387,7 +1395,7 @@ export const DictionaryPage: React.FC = () => {
                     to="/login"
                     className="text-[11px] font-semibold text-sanzar-primary hover:underline underline-offset-2"
                   >
-                    {t('signIn')} for instant translation &amp; sync
+                    Guest cache active · {t('signIn')} to sync across devices
                   </Link>
                 )}
               </div>
@@ -1952,20 +1960,21 @@ export const DictionaryPage: React.FC = () => {
       {/* ==================== TAB 2: SAVED VOCABULARY + FLASHCARD PRACTICE ==================== */}
       {activeTab === 'saved' && (
         <div className="space-y-4">
-          {!uid ? (
-            <div className="sanzar-card p-10 text-center space-y-3">
-              <BookmarkCheck className="w-10 h-10 text-sanzar-primary mx-auto opacity-80" />
-              <p className="text-sm font-semibold text-sanzar-text">
-                Sign in to save vocabulary and sync across Web and Android.
+          {isGuest && (
+            <div className="sanzar-card p-3.5 sm:p-4 bg-sanzar-primarySoft/60 border-sanzar-primary/25 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-sanzar-text2">
+                <strong className="text-sanzar-text">Guest Mode ({effectiveProfile.display_name || 'Guest Learner'}):</strong>{' '}
+                Saved words are cached on this device and will sync automatically when you sign in.
               </p>
               <Link
                 to="/login"
-                className="inline-block px-5 py-2.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-xs font-bold shrink-0"
               >
-                {t('signIn')}
+                {t('signIn')} &amp; Sync
               </Link>
             </div>
-          ) : savedItems.length === 0 ? (
+          )}
+          {savedItems.length === 0 ? (
             <div className="sanzar-card p-12 text-center space-y-2">
               <Bookmark className="w-10 h-10 text-sanzar-muted mx-auto opacity-60" />
               <p className="text-sm font-bold text-sanzar-text">Your vocabulary collection is empty</p>
@@ -2141,20 +2150,21 @@ export const DictionaryPage: React.FC = () => {
       {/* ==================== TAB 3: TRANSLATION HISTORY (GROUPED BY DAY) ==================== */}
       {activeTab === 'history' && (
         <div className="space-y-5">
-          {!uid ? (
-            <div className="sanzar-card p-10 text-center space-y-3">
-              <Clock className="w-10 h-10 text-sanzar-primary mx-auto opacity-80" />
-              <p className="text-sm font-semibold text-sanzar-text">
-                Sign in to view and synchronize your translation history.
+          {isGuest && (
+            <div className="sanzar-card p-3.5 sm:p-4 bg-sanzar-primarySoft/60 border-sanzar-primary/25 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-sanzar-text2">
+                <strong className="text-sanzar-text">Guest Mode:</strong> Your translation history is stored locally
+                and will sync automatically once you sign in.
               </p>
               <Link
                 to="/login"
-                className="inline-block px-5 py-2.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-xs font-bold shrink-0"
               >
-                {t('signIn')}
+                {t('signIn')} &amp; Sync
               </Link>
             </div>
-          ) : historyItems.length === 0 ? (
+          )}
+          {historyItems.length === 0 ? (
             <div className="sanzar-card p-12 text-center space-y-2">
               <Clock className="w-10 h-10 text-sanzar-muted mx-auto opacity-60" />
               <p className="text-sm font-bold text-sanzar-text">No translation history yet</p>

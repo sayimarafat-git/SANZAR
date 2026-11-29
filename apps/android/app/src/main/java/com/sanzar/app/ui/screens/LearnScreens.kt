@@ -545,6 +545,14 @@ fun ResourceReaderScreen(
                         }
                     }
                 }
+                item {
+                    com.sanzar.app.ui.components.NativeDocumentViewerCard(
+                        resourceId = resource.id,
+                        resourceType = resource.type,
+                        remoteUrl = resource.url,
+                        localPath = installed?.localPath
+                    )
+                }
             }
 
             if (notes.isNotEmpty()) {

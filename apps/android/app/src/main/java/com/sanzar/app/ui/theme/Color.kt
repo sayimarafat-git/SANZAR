@@ -11,6 +11,17 @@ object SanzarColors {
     val Warning = Color(0xFFF5A524)
     val Danger = Color(0xFFEF4444)
     val Gold = Color(0xFFC6A46A)
+    val LangEn = Color(0xFF0284C7)
+    val LangZh = Color(0xFF059669)
+    val LangBn = Color(0xFFD97706)
+    val LangId = Color(0xFFE11D48)
+
+    fun forDictLang(code: String): Color = when (code.lowercase()) {
+        "zh", "zh-hans" -> LangZh
+        "bn" -> LangBn
+        "id" -> LangId
+        else -> LangEn
+    }
 
     val BrandGradient = Brush.linearGradient(
         colors = listOf(Color(0xFF0B523B), Color(0xFF146C4D), Color(0xFF247754))
@@ -64,8 +75,8 @@ data class SanzarPalette(
 )
 
 val SanzarLightPalette = SanzarPalette(
-    bg = Color(0xFFF2F6F1),
-    surface = Color(0xFFFFFFFF),
+    bg = Color(0xFFEBF2EC),
+    surface = Color(0xFFF9FCF9),
     surface2 = Color(0xFFF4F7F2),
     text = Color(0xFF15251B),
     text2 = Color(0xFF42584A),
@@ -78,7 +89,7 @@ val SanzarLightPalette = SanzarPalette(
 )
 
 val SanzarDarkPalette = SanzarPalette(
-    bg = Color(0xFF09140F),
+    bg = Color(0xFF07110C),
     surface = Color(0xFF13231A),
     surface2 = Color(0xFF1B2D22),
     text = Color(0xFFEEF5EF),

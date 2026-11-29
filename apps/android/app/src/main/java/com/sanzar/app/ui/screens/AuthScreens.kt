@@ -253,7 +253,7 @@ fun ChooseClassScreen(
                                 shape = RoundedCornerShape(SanzarRadius.SM.dp)
                             )
                             Text(s("language"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                            listOf("en" to "English", "bn" to "বাংলা", "zh" to "中文").forEach { (code, label) ->
+                            listOf("en" to "English", "bn" to "বাংলা", "zh" to "中文", "id" to "Bahasa Indonesia").forEach { (code, label) ->
                                 SanzarCard(
                                     onClick = {
                                         selectedLang = code

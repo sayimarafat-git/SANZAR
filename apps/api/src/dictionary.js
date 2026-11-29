@@ -2206,6 +2206,21 @@ export async function adminDeleteTranslationCache(env, ctx, url) {
   return { ok: true, cacheKey };
 }
 
+export async function routeDictionaryPublic(req, env, url) {
+  const p = url.pathname;
+  const m = req.method;
+  if (p === '/v1/translation' && m === 'POST') {
+    return json(await handleTranslate(env, await body(req, 16_000)));
+  }
+  if (p === '/v1/translation/detect' && m === 'POST') {
+    return json(handleDetectLanguage(await body(req, 16_000)));
+  }
+  if (p === '/v1/dictionary/insights' && m === 'POST') {
+    return json(await handleLanguageInsights(env, await body(req, 16_000)));
+  }
+  return null;
+}
+
 export async function routeDictionaryAuth(req, env, ctx, url) {
   const p = url.pathname;
   const m = req.method;

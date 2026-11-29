@@ -15,6 +15,7 @@ import {
   Moon,
   Globe,
   LogOut,
+  Settings,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -116,8 +117,9 @@ export const Layout: React.FC = () => {
   ];
 
   const isLegalRoute = ['/privacy-policy', '/privacy', '/terms-and-conditions', '/terms'].includes(location.pathname);
+  const isGuestOpenRoute = isLegalRoute || ['/dictionary', '/settings', '/profile'].includes(location.pathname);
   const hideTutorFab = ['/login', '/register', '/forgot-password'].includes(location.pathname) || isLegalRoute;
-  const showFirstVisitOnboarding = !loading && !user && !firstOnbDismissed && !isLegalRoute;
+  const showFirstVisitOnboarding = !loading && !user && !firstOnbDismissed && !isGuestOpenRoute;
   const showPostLoginOnboarding =
     !!user &&
     profileLoaded &&
@@ -176,6 +178,20 @@ export const Layout: React.FC = () => {
             >
               {themeMode === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+
+            {/* Accessible Settings link (visible on mobile & desktop for both guests and signed-in users) */}
+            <Link
+              to="/settings"
+              title={t('settings')}
+              aria-label={t('settings')}
+              className={`p-2 rounded-xl border border-sanzar-border bg-sanzar-surface2 transition shrink-0 ${
+                location.pathname === '/settings'
+                  ? 'text-sanzar-primary border-sanzar-primary/40'
+                  : 'text-sanzar-text2 hover:text-sanzar-primary'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
 
             {/* Notifications */}
             {user && (
@@ -317,6 +333,20 @@ export const Layout: React.FC = () => {
             >
               <UserIcon className="w-4 h-4 shrink-0" />
               <span>{t('profile')}</span>
+            </NavLink>
+
+            <NavLink
+              to="/settings"
+              className={({ isActive }) =>
+                `px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition flex items-center gap-2.5 ${
+                  isActive
+                    ? 'bg-sanzar-primarySoft text-sanzar-primary shadow-sm ring-1 ring-white/40 dark:ring-white/10'
+                    : 'text-sanzar-text2 hover:bg-white/45 dark:hover:bg-white/5 hover:text-sanzar-text'
+                }`
+              }
+            >
+              <Settings className="w-4 h-4 shrink-0" />
+              <span>{t('settings')}</span>
             </NavLink>
 
             {isStaff && (

@@ -69,7 +69,18 @@ data class SanzarUiState(
     val translationError: String? = null,
     val attemptHistory: List<AttemptSummary> = emptyList(),
     val historyLoading: Boolean = false,
-    val activeStudySeconds: Int = 0
+    val activeStudySeconds: Int = 0,
+    val dailyGoalMinutes: Int? = null,
+    val selectedTargetLang: String? = null,
+    val guestDisplayName: String = "Guest Learner",
+    val guestInstitution: String = "",
+    val guestGroup: String = "",
+    val languageInsights: LanguageInsights? = null,
+    val insightsLoading: Boolean = false,
+    val insightsError: String? = null,
+    val focusDurationMins: Int = 25,
+    val focusRemainingSec: Int = 25 * 60,
+    val focusRunning: Boolean = false
 )
 
 class SanzarViewModel(application: Application) : AndroidViewModel(application) {
@@ -89,11 +100,78 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<SanzarUiState> = _uiState.asStateFlow()
 
     private var studyJob: Job? = null
+    private var focusTimerJob: Job? = null
     private var studyType: String? = null
     private var studyChapterId: String? = null
     private var studyResourceId: String? = null
     private var studySeconds: Int = 0
     private var studyLastActivityAt: Long = 0L
+
+    private fun parseMapList(rawJson: String): List<Map<String, String>> {
+        return try {
+            val arr = JSONArray(rawJson)
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                val map = mutableMapOf<String, String>()
+                val keys = o.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    map[k] = o.optString(k, "")
+                }
+                map
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun serializeMapList(items: List<Map<String, String>>): String {
+        val arr = JSONArray()
+        items.forEach { m ->
+            val o = JSONObject()
+            m.forEach { (k, v) -> o.put(k, v) }
+            arr.put(o)
+        }
+        return arr.toString()
+    }
+
+    private suspend fun migrateGuestDataOnSignIn() {
+        val p = prefs.state.first()
+        val guestSaved = parseMapList(p.guestSavedVocabJson)
+        val guestHist = parseMapList(p.guestHistoryJson)
+        val nowMs = System.currentTimeMillis()
+        for (item in guestSaved) {
+            val obj = JSONObject().apply {
+                put("id", item["id"] ?: "sv_${nowMs}_${(1000..9999).random()}")
+                item["dictionary_entry_id"]?.takeIf { it.isNotBlank() }?.let { put("dictionary_entry_id", it) }
+                put("source_language", item["source_language"] ?: "en")
+                put("target_language", item["target_language"] ?: "bn")
+                put("word", item["word"] ?: "")
+                put("phonetic", item["phonetic"] ?: "")
+                put("meaning", item["meaning"] ?: "")
+                put("hsk_level", item["hsk_level"] ?: "")
+                put("created_at", nowMs)
+                put("updated_at", nowMs)
+            }
+            runCatching { api.upsertSavedVocabulary(obj) }
+        }
+        for (item in guestHist) {
+            val obj = JSONObject().apply {
+                put("id", item["id"] ?: "th_${nowMs}_${(1000..9999).random()}")
+                put("source_language", item["source_language"] ?: "en")
+                put("target_language", item["target_language"] ?: "bn")
+                put("source_text", item["source_text"] ?: "")
+                put("translated_text", item["translated_text"] ?: "")
+                put("provider", item["provider"] ?: "online")
+                put("created_at", nowMs)
+                put("updated_at", nowMs)
+            }
+            runCatching { api.syncTranslationHistoryItem(obj) }
+        }
+        if (guestSaved.isNotEmpty() || guestHist.isNotEmpty()) {
+            prefs.clearGuestDictionaryData()
+        }
+    }
 
     private fun refreshAuthState() {
         val user = auth.currentUser()
@@ -106,7 +184,9 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
         if (user != null) {
             viewModelScope.launch {
                 prefs.setGuestMode(false)
+                migrateGuestDataOnSignIn()
                 refreshProfileAndProgress()
+                loadDictionaryPersonalData()
                 triggerManualSync()
             }
         }
@@ -127,6 +207,7 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 _uiState.update { cur ->
+                    val isGuest = cur.authUser == null
                     cur.copy(
                         onboarded = p.onboarded,
                         themeMode = p.themeMode,
@@ -134,6 +215,13 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
                         guestMode = p.guestMode,
                         selectedLevelId = p.selectedLevelId,
                         lastSyncAt = p.lastSyncAt,
+                        dailyGoalMinutes = p.dailyGoalMinutes,
+                        selectedTargetLang = p.selectedTargetLang,
+                        guestDisplayName = p.guestDisplayName,
+                        guestInstitution = p.guestInstitution,
+                        guestGroup = p.guestGroup,
+                        savedVocabulary = if (isGuest) parseMapList(p.guestSavedVocabJson) else cur.savedVocabulary,
+                        translationHistory = if (isGuest) parseMapList(p.guestHistoryJson) else cur.translationHistory,
                         catalog = cur.catalog ?: cachedCatalog ?: Catalog.offlineSeed
                     )
                 }
@@ -176,7 +264,86 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         stopStudySession()
+        focusTimerJob?.cancel()
         super.onCleared()
+    }
+
+    fun setDailyGoalMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(DAILY_GOAL_MIN, DAILY_GOAL_MAX)
+        viewModelScope.launch {
+            prefs.setDailyGoalMinutes(clamped)
+            showSnack("Saved")
+        }
+    }
+
+    fun setSelectedTargetLang(code: String) {
+        viewModelScope.launch { prefs.setSelectedTargetLang(code) }
+    }
+
+    fun setFocusDurationMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(1, 180)
+        focusTimerJob?.cancel()
+        _uiState.update {
+            it.copy(
+                focusDurationMins = clamped,
+                focusRemainingSec = clamped * 60,
+                focusRunning = false
+            )
+        }
+    }
+
+    fun startFocusTimer() {
+        if (_uiState.value.focusRunning) return
+        val startSec = if (_uiState.value.focusRemainingSec <= 0) {
+            _uiState.value.focusDurationMins * 60
+        } else {
+            _uiState.value.focusRemainingSec
+        }
+        _uiState.update { it.copy(focusRemainingSec = startSec, focusRunning = true) }
+        startStudySession("focus")
+        focusTimerJob?.cancel()
+        focusTimerJob = viewModelScope.launch {
+            while (_uiState.value.focusRunning && _uiState.value.focusRemainingSec > 0) {
+                delay(1000L)
+                val next = (_uiState.value.focusRemainingSec - 1).coerceAtLeast(0)
+                _uiState.update { it.copy(focusRemainingSec = next) }
+                if (next == 0) {
+                    _uiState.update { it.copy(focusRunning = false) }
+                    stopStudySession()
+                    showSnack("Focus session complete!")
+                }
+            }
+        }
+    }
+
+    fun stopFocusTimer() {
+        focusTimerJob?.cancel()
+        _uiState.update {
+            it.copy(
+                focusRunning = false,
+                focusRemainingSec = it.focusDurationMins * 60
+            )
+        }
+        stopStudySession()
+    }
+
+    fun clearLocalDictionaryCache() {
+        viewModelScope.launch {
+            prefs.clearGuestDictionaryData()
+            if (_uiState.value.authUser == null) {
+                prefs.resetGuestProfile()
+                _uiState.update {
+                    it.copy(
+                        savedVocabulary = emptyList(),
+                        translationHistory = emptyList(),
+                        guestDisplayName = "Guest Learner",
+                        guestInstitution = "",
+                        guestGroup = ""
+                    )
+                }
+            }
+            showSnack("Local cache cleared")
+        }
     }
 
     fun consumeSnackbar() {
@@ -230,7 +397,7 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
     fun signInWithLogto(activity: Activity) {
         auth.signIn(activity) { err ->
             if (err != null) {
-                showMessage(err.localizedMessage ?: "Sign-in cancelled or failed")
+                showSnack(err.localizedMessage ?: "Sign-in cancelled or failed")
             } else {
                 refreshAuthState()
             }
@@ -305,17 +472,32 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
             changes["level_id"] = levelId
             prefs.setSelectedLevelId(levelId)
         }
-        if (changes.isEmpty()) return true
-        return try {
-            if (auth.isAuthenticated) {
+        if (auth.isAuthenticated) {
+            if (changes.isEmpty()) return true
+            return try {
                 val updated = api.updateMe(changes)
                 _uiState.update { it.copy(profile = updated, selectedLevelId = updated.levelId ?: it.selectedLevelId) }
-            } else {
-                _uiState.update { it.copy(selectedLevelId = levelId ?: it.selectedLevelId) }
+                true
+            } catch (_: Exception) {
+                false
             }
-            true
-        } catch (_: Exception) {
-            false
+        } else {
+            prefs.updateGuestProfile(
+                displayName = displayName,
+                institution = institution,
+                group = group,
+                levelId = levelId
+            )
+            _uiState.update {
+                it.copy(
+                    guestDisplayName = displayName.trim().ifBlank { "Guest Learner" },
+                    guestInstitution = institution.trim(),
+                    guestGroup = group.trim(),
+                    selectedLevelId = levelId ?: it.selectedLevelId
+                )
+            }
+            showSnack("Saved")
+            return true
         }
     }
 
@@ -939,6 +1121,24 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun fetchLanguageInsights(text: String, sourceLang: String, targetLang: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) {
+            _uiState.update { it.copy(languageInsights = null, insightsLoading = false, insightsError = null) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(insightsLoading = true, insightsError = null) }
+            try {
+                val res = api.fetchLanguageInsights(clean, sourceLang, targetLang)
+                val parsed = LanguageInsights.fromJson(res)
+                _uiState.update { it.copy(languageInsights = parsed, insightsLoading = false, insightsError = null) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(insightsLoading = false, insightsError = e.message ?: "Could not load insights") }
+            }
+        }
+    }
+
     fun translateText(text: String, sourceLang: String, targetLang: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
@@ -959,21 +1159,35 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
                         translating = false
                     )
                 }
-                if (_uiState.value.authUser != null && out.isNotBlank()) {
+                if (out.isNotBlank()) {
                     val nowMs = System.currentTimeMillis()
                     val histId = "th_${nowMs}_${(1000..9999).random()}"
-                    val histObj = org.json.JSONObject().apply {
-                        put("id", histId)
-                        put("source_language", resolvedSrc)
-                        put("target_language", resolvedTgt)
-                        put("source_text", clean)
-                        put("translated_text", out)
-                        put("provider", provider)
-                        put("created_at", nowMs)
-                        put("updated_at", nowMs)
+                    if (_uiState.value.authUser != null) {
+                        val histObj = org.json.JSONObject().apply {
+                            put("id", histId)
+                            put("source_language", resolvedSrc)
+                            put("target_language", resolvedTgt)
+                            put("source_text", clean)
+                            put("translated_text", out)
+                            put("provider", provider)
+                            put("created_at", nowMs)
+                            put("updated_at", nowMs)
+                        }
+                        runCatching { api.syncTranslationHistoryItem(histObj) }
+                        loadDictionaryPersonalData()
+                    } else {
+                        val entryMap = mapOf(
+                            "id" to histId,
+                            "source_language" to resolvedSrc,
+                            "target_language" to resolvedTgt,
+                            "source_text" to clean,
+                            "translated_text" to out,
+                            "provider" to provider
+                        )
+                        val updated = (listOf(entryMap) + _uiState.value.translationHistory).take(100)
+                        prefs.setGuestHistoryJson(serializeMapList(updated))
+                        _uiState.update { it.copy(translationHistory = updated) }
                     }
-                    runCatching { api.syncTranslationHistoryItem(histObj) }
-                    loadDictionaryPersonalData()
                 }
             } catch (e: Exception) {
                 _uiState.update {
@@ -987,68 +1201,117 @@ class SanzarViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleSaveDictionaryEntry(entry: DictionaryEntry) {
-        if (_uiState.value.authUser == null) return
         viewModelScope.launch {
             val existing = _uiState.value.savedVocabulary.find {
                 it["dictionary_entry_id"] == entry.id || it["id"] == entry.id || it["id"] == "sv_${entry.id}"
             }
-            if (existing != null) {
-                val id = existing["id"] ?: return@launch
-                runCatching { api.deleteSavedVocabulary(id) }
-            } else {
-                val nowMs = System.currentTimeMillis()
-                val meaning = listOf(entry.meaningEn, entry.meaningBn, entry.meaningZh)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                val obj = org.json.JSONObject().apply {
-                    put("id", "sv_${entry.id}")
-                    put("dictionary_entry_id", entry.id)
-                    put("source_language", if (entry.language == "zh") "zh-Hans" else entry.language)
-                    put("target_language", if (entry.language == "en") "bn" else "en")
-                    put("word", entry.word)
-                    put("phonetic", entry.phonetic)
-                    put("meaning", meaning)
-                    put("example", entry.example)
-                    put("hsk_level", entry.hskLevel)
-                    put("part_of_speech", entry.partOfSpeech)
-                    put("created_at", nowMs)
-                    put("updated_at", nowMs)
+            val nowMs = System.currentTimeMillis()
+            val meaning = listOf(entry.meaningEn, entry.meaningZh, entry.meaningBn, entry.meaningId)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+            if (_uiState.value.authUser != null) {
+                if (existing != null) {
+                    val id = existing["id"] ?: return@launch
+                    runCatching { api.deleteSavedVocabulary(id) }
+                } else {
+                    val obj = org.json.JSONObject().apply {
+                        put("id", "sv_${entry.id}")
+                        put("dictionary_entry_id", entry.id)
+                        put("source_language", if (entry.language == "zh") "zh-Hans" else entry.language)
+                        put("target_language", if (entry.language == "en") "bn" else "en")
+                        put("word", entry.word)
+                        put("phonetic", entry.phonetic)
+                        put("meaning", meaning)
+                        put("example", entry.example)
+                        put("hsk_level", entry.hskLevel)
+                        put("part_of_speech", entry.partOfSpeech)
+                        put("created_at", nowMs)
+                        put("updated_at", nowMs)
+                    }
+                    runCatching { api.upsertSavedVocabulary(obj) }
                 }
-                runCatching { api.upsertSavedVocabulary(obj) }
+                loadDictionaryPersonalData()
+            } else {
+                val next = if (existing != null) {
+                    _uiState.value.savedVocabulary.filterNot { it["id"] == existing["id"] }
+                } else {
+                    val item = mapOf(
+                        "id" to "sv_${entry.id}",
+                        "dictionary_entry_id" to entry.id,
+                        "source_language" to (if (entry.language == "zh") "zh-Hans" else entry.language),
+                        "target_language" to (if (entry.language == "en") "bn" else "en"),
+                        "word" to entry.word,
+                        "phonetic" to entry.phonetic,
+                        "meaning" to meaning,
+                        "hsk_level" to entry.hskLevel
+                    )
+                    listOf(item) + _uiState.value.savedVocabulary
+                }
+                prefs.setGuestSavedVocabJson(serializeMapList(next))
+                _uiState.update { it.copy(savedVocabulary = next) }
             }
-            loadDictionaryPersonalData()
         }
     }
 
     fun saveTranslationAsVocabulary(word: String, meaning: String, sourceLang: String, targetLang: String) {
-        if (_uiState.value.authUser == null || word.isBlank() || meaning.isBlank()) return
+        if (word.isBlank() || meaning.isBlank()) return
         viewModelScope.launch {
             val nowMs = System.currentTimeMillis()
-            val obj = org.json.JSONObject().apply {
-                put("id", "sv_tr_${nowMs}_${(1000..9999).random()}")
-                put("source_language", sourceLang)
-                put("target_language", targetLang)
-                put("word", word.take(200))
-                put("meaning", meaning.take(1000))
-                put("created_at", nowMs)
-                put("updated_at", nowMs)
+            val id = "sv_tr_${nowMs}_${(1000..9999).random()}"
+            if (_uiState.value.authUser != null) {
+                val obj = org.json.JSONObject().apply {
+                    put("id", id)
+                    put("source_language", sourceLang)
+                    put("target_language", targetLang)
+                    put("word", word.take(200))
+                    put("meaning", meaning.take(1000))
+                    put("created_at", nowMs)
+                    put("updated_at", nowMs)
+                }
+                runCatching { api.upsertSavedVocabulary(obj) }
+                loadDictionaryPersonalData()
+            } else {
+                val item = mapOf(
+                    "id" to id,
+                    "dictionary_entry_id" to "",
+                    "source_language" to sourceLang,
+                    "target_language" to targetLang,
+                    "word" to word.take(200),
+                    "phonetic" to "",
+                    "meaning" to meaning.take(1000),
+                    "hsk_level" to ""
+                )
+                val next = listOf(item) + _uiState.value.savedVocabulary
+                prefs.setGuestSavedVocabJson(serializeMapList(next))
+                _uiState.update { it.copy(savedVocabulary = next) }
             }
-            runCatching { api.upsertSavedVocabulary(obj) }
-            loadDictionaryPersonalData()
+            showSnack("Saved")
         }
     }
 
     fun deleteSavedVocabularyItem(id: String) {
         viewModelScope.launch {
-            runCatching { api.deleteSavedVocabulary(id) }
-            loadDictionaryPersonalData()
+            if (_uiState.value.authUser != null) {
+                runCatching { api.deleteSavedVocabulary(id) }
+                loadDictionaryPersonalData()
+            } else {
+                val next = _uiState.value.savedVocabulary.filterNot { it["id"] == id }
+                prefs.setGuestSavedVocabJson(serializeMapList(next))
+                _uiState.update { it.copy(savedVocabulary = next) }
+            }
         }
     }
 
     fun deleteTranslationHistoryItem(id: String) {
         viewModelScope.launch {
-            runCatching { api.deleteTranslationHistory(id) }
-            loadDictionaryPersonalData()
+            if (_uiState.value.authUser != null) {
+                runCatching { api.deleteTranslationHistory(id) }
+                loadDictionaryPersonalData()
+            } else {
+                val next = _uiState.value.translationHistory.filterNot { it["id"] == id }
+                prefs.setGuestHistoryJson(serializeMapList(next))
+                _uiState.update { it.copy(translationHistory = next) }
+            }
         }
     }
 

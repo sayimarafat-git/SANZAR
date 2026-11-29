@@ -2,11 +2,11 @@ package com.sanzar.app.data.auth
 
 import android.app.Activity
 import android.app.Application
+import android.util.Base64
 import com.sanzar.app.BuildConfig
 import io.logto.sdk.android.LogtoClient
 import io.logto.sdk.android.type.LogtoConfig
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
+import org.json.JSONObject
 
 data class AuthUser(
     val uid: String,
@@ -14,6 +14,13 @@ data class AuthUser(
     val displayName: String? = null,
     val isEmailVerified: Boolean = true
 )
+
+private class SanzarLogtoClient(
+    config: LogtoConfig,
+    application: Application
+) : LogtoClient(config, application) {
+    fun currentIdToken(): String? = idToken
+}
 
 class LogtoAuthManager(application: Application) {
     companion object {
@@ -28,30 +35,38 @@ class LogtoAuthManager(application: Application) {
         scopes = listOf("openid", "profile", "email", "offline_access")
     )
 
-    val client = LogtoClient(config, application)
+    private val client = SanzarLogtoClient(config, application)
 
     val isAuthenticated: Boolean
         get() = client.isAuthenticated
 
     fun currentUser(): AuthUser? {
         if (!client.isAuthenticated) return null
-        val claims = try {
-            client.getIdTokenClaims()
+        val token = client.currentIdToken() ?: return null
+        return try {
+            val parts = token.split(".")
+            if (parts.size < 2) return null
+            val payloadBytes = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            val json = JSONObject(String(payloadBytes, Charsets.UTF_8))
+            val sub = json.optString("sub").takeIf { it.isNotBlank() } ?: return null
+            val email = json.optString("email").takeIf { it.isNotBlank() }
+            val name = json.optString("name").takeIf { it.isNotBlank() }
+            val username = json.optString("username").takeIf { it.isNotBlank() }
+            AuthUser(
+                uid = sub,
+                email = email,
+                displayName = name ?: username ?: email?.substringBefore("@"),
+                isEmailVerified = json.optBoolean("email_verified", true)
+            )
         } catch (_: Exception) {
             null
-        } ?: return null
-        return AuthUser(
-            uid = claims.sub,
-            email = claims.email,
-            displayName = claims.name ?: claims.username ?: claims.email?.substringBefore("@"),
-            isEmailVerified = true
-        )
+        }
     }
 
     suspend fun getAccessToken(): String? {
         if (!client.isAuthenticated) return null
         return try {
-            client.idToken
+            client.currentIdToken()
         } catch (_: Exception) {
             null
         }

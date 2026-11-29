@@ -61,12 +61,14 @@ data class Level(
     val id: String,
     val en: String,
     val bn: String,
-    val zh: String
+    val zh: String,
+    val idName: String = ""
 ) {
     fun name(lang: String): String {
         val v = when (lang) {
             "bn" -> bn
             "zh" -> zh
+            "id" -> idName
             else -> en
         }
         return v.ifBlank { en }
@@ -77,7 +79,8 @@ data class Level(
             id = j.str("id"),
             en = j.str("name_en"),
             bn = j.str("name_bn"),
-            zh = j.str("name_zh")
+            zh = j.str("name_zh"),
+            idName = j.str("name_id")
         )
     }
 }
@@ -88,12 +91,14 @@ data class Subject(
     val bn: String,
     val zh: String,
     val icon: String,
-    val color: String
+    val color: String,
+    val idName: String = ""
 ) {
     fun name(lang: String): String {
         val v = when (lang) {
             "bn" -> bn
             "zh" -> zh
+            "id" -> idName
             else -> en
         }
         return v.ifBlank { en }
@@ -106,7 +111,8 @@ data class Subject(
             bn = j.str("name_bn"),
             zh = j.str("name_zh"),
             icon = j.str("icon"),
-            color = j.str("color")
+            color = j.str("color"),
+            idName = j.str("name_id")
         )
     }
 }
@@ -208,24 +214,51 @@ data class DictionaryEntry(
     val meaningEn: String = "",
     val meaningBn: String = "",
     val meaningZh: String = "",
+    val meaningId: String = "",
+    val meanings: Map<String, String> = emptyMap(),
     val example: String = "",
     val exampleTranslation: String = "",
     val hskLevel: String = ""
 ) {
     companion object {
-        fun fromJson(j: JSONObject): DictionaryEntry = DictionaryEntry(
-            id = j.str("id"),
-            language = j.str("language", "zh"),
-            word = j.str("word"),
-            phonetic = j.str("phonetic"),
-            partOfSpeech = j.str("part_of_speech"),
-            meaningEn = j.str("meaning_en"),
-            meaningBn = j.str("meaning_bn"),
-            meaningZh = j.str("meaning_zh"),
-            example = j.str("example"),
-            exampleTranslation = j.str("example_translation"),
-            hskLevel = j.str("hsk_level")
-        )
+        fun fromJson(j: JSONObject): DictionaryEntry {
+            val map = mutableMapOf<String, String>()
+            val meaningsObj = j.optJSONObject("meanings")
+                ?: j.optString("meanings_json").takeIf { it.startsWith("{") }?.let {
+                    runCatching { JSONObject(it) }.getOrNull()
+                }
+            if (meaningsObj != null) {
+                val keys = meaningsObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = meaningsObj.optString(k, "").trim()
+                    if (v.isNotEmpty()) map[k] = v
+                }
+            }
+            val mEn = j.str("meaning_en").ifBlank { map["en"].orEmpty() }
+            val mBn = j.str("meaning_bn").ifBlank { map["bn"].orEmpty() }
+            val mZh = j.str("meaning_zh").ifBlank { map["zh"] ?: map["zh-Hans"].orEmpty() }
+            val mId = j.str("meaning_id").ifBlank { map["id"].orEmpty() }
+            if (mEn.isNotEmpty()) map.putIfAbsent("en", mEn)
+            if (mBn.isNotEmpty()) map.putIfAbsent("bn", mBn)
+            if (mZh.isNotEmpty()) map.putIfAbsent("zh", mZh)
+            if (mId.isNotEmpty()) map.putIfAbsent("id", mId)
+            return DictionaryEntry(
+                id = j.str("id"),
+                language = j.str("language", "zh"),
+                word = j.str("word"),
+                phonetic = j.str("phonetic"),
+                partOfSpeech = j.str("part_of_speech"),
+                meaningEn = mEn,
+                meaningBn = mBn,
+                meaningZh = mZh,
+                meaningId = mId,
+                meanings = map,
+                example = j.str("example"),
+                exampleTranslation = j.str("example_translation"),
+                hskLevel = j.str("hsk_level")
+            )
+        }
     }
 }
 
@@ -822,5 +855,98 @@ data class ResourceManifestItem(
             sizeBytes = j.longVal("sizeBytes"),
             title = j.str("title")
         )
+    }
+}
+
+data class GrammarPoint(
+    val title: String,
+    val explanation: String,
+    val example: String = ""
+)
+
+data class VocabItem(
+    val word: String,
+    val note: String = "",
+    val pinyin: String = ""
+)
+
+data class CollocationItem(
+    val phrase: String,
+    val meaning: String = "",
+    val pinyin: String = ""
+)
+
+data class ChineseSegment(
+    val word: String,
+    val pinyin: String = "",
+    val meaningEn: String = "",
+    val meaningBn: String = "",
+    val hskLevel: String = ""
+)
+
+data class LanguageInsights(
+    val text: String,
+    val language: String,
+    val pinyin: String = "",
+    val segments: List<ChineseSegment> = emptyList(),
+    val isCorrect: Boolean = true,
+    val correctedText: String = "",
+    val grammarSummary: String = "",
+    val grammarPoints: List<GrammarPoint> = emptyList(),
+    val grammarTips: List<String> = emptyList(),
+    val partOfSpeech: String = "",
+    val synonyms: List<VocabItem> = emptyList(),
+    val antonyms: List<VocabItem> = emptyList(),
+    val collocations: List<CollocationItem> = emptyList(),
+    val relatedWords: List<VocabItem> = emptyList(),
+    val provider: String = ""
+) {
+    companion object {
+        fun fromJson(j: JSONObject): LanguageInsights {
+            val segArr = j.optJSONArray("segments")
+            val segments = if (segArr == null) emptyList() else List(segArr.length()) {
+                val o = segArr.getJSONObject(it)
+                ChineseSegment(
+                    word = o.str("word"),
+                    pinyin = o.str("pinyin"),
+                    meaningEn = o.str("meaningEn"),
+                    meaningBn = o.str("meaningBn"),
+                    hskLevel = o.str("hskLevel")
+                )
+            }
+            val g = j.optJSONObject("grammar") ?: JSONObject()
+            val pArr = g.optJSONArray("points")
+            val points = if (pArr == null) emptyList() else List(pArr.length()) {
+                val o = pArr.getJSONObject(it)
+                GrammarPoint(o.str("title"), o.str("explanation"), o.str("example"))
+            }
+            val v = j.optJSONObject("vocabulary") ?: JSONObject()
+            fun parseVocab(arr: JSONArray?): List<VocabItem> = if (arr == null) emptyList() else List(arr.length()) {
+                val o = arr.getJSONObject(it)
+                VocabItem(o.str("word"), o.str("note"), o.str("pinyin"))
+            }
+            val colArr = v.optJSONArray("collocations")
+            val collocations = if (colArr == null) emptyList() else List(colArr.length()) {
+                val o = colArr.getJSONObject(it)
+                CollocationItem(o.str("phrase"), o.str("meaning"), o.str("pinyin"))
+            }
+            return LanguageInsights(
+                text = j.str("text"),
+                language = j.str("language", "en"),
+                pinyin = j.str("pinyin"),
+                segments = segments,
+                isCorrect = g.optBoolean("isCorrect", true),
+                correctedText = g.str("correctedText"),
+                grammarSummary = g.str("summary"),
+                grammarPoints = points,
+                grammarTips = g.optJSONArray("tips").toStringList(),
+                partOfSpeech = v.str("partOfSpeech"),
+                synonyms = parseVocab(v.optJSONArray("synonyms")),
+                antonyms = parseVocab(v.optJSONArray("antonyms")),
+                collocations = collocations,
+                relatedWords = parseVocab(v.optJSONArray("relatedWords")),
+                provider = j.str("provider")
+            )
+        }
     }
 }

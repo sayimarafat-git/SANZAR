@@ -47,6 +47,9 @@ sealed interface SanzarRoute {
     data class PostDetail(val post: Post) : SanzarRoute
     data class PublicUser(val uid: String) : SanzarRoute
     data object EditProfile : SanzarRoute
+    data object Settings : SanzarRoute
+    data object PrivacyPolicy : SanzarRoute
+    data object Terms : SanzarRoute
 }
 
 @Composable
@@ -124,8 +127,11 @@ fun AppShell(
         popRoute()
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+    Box(modifier = Modifier.fillMaxSize()) {
+        com.sanzar.app.ui.components.AmbientBackdrop()
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (currentRoute is SanzarRoute.Main) {
                 Box(
@@ -174,6 +180,11 @@ fun AppShell(
                             viewModel.setThemeMode(next)
                         },
                         onSelectLanguage = viewModel::setLanguage,
+                        onOpenSettings = { pushRoute(SanzarRoute.Settings) },
+                        onSetDailyGoalMinutes = viewModel::setDailyGoalMinutes,
+                        onSetFocusDuration = viewModel::setFocusDurationMinutes,
+                        onStartFocusTimer = viewModel::startFocusTimer,
+                        onStopFocusTimer = viewModel::stopFocusTimer,
                         onOpenExams = { switchTab(MainTab.Exams) },
                         onOpenProgress = { pushRoute(SanzarRoute.Progress) },
                         onOpenLeaderboard = { pushRoute(SanzarRoute.Leaderboard) },
@@ -197,6 +208,8 @@ fun AppShell(
                             viewModel.searchDictionary(q, lang, hsk, pos, more)
                         },
                         onTranslate = viewModel::translateText,
+                        onFetchInsights = viewModel::fetchLanguageInsights,
+                        onSelectTargetLang = viewModel::setSelectedTargetLang,
                         onLoadPersonal = viewModel::loadDictionaryPersonalData,
                         onToggleSave = viewModel::toggleSaveDictionaryEntry,
                         onSaveTranslation = viewModel::saveTranslationAsVocabulary,
@@ -228,6 +241,9 @@ fun AppShell(
                     MainTab.Profile -> ProfileScreen(
                         state = state,
                         onEditProfile = { pushRoute(SanzarRoute.EditProfile) },
+                        onOpenSettings = { pushRoute(SanzarRoute.Settings) },
+                        onOpenPrivacyPolicy = { pushRoute(SanzarRoute.PrivacyPolicy) },
+                        onOpenTerms = { pushRoute(SanzarRoute.Terms) },
                         onOpenProgress = { pushRoute(SanzarRoute.Progress) },
                         onOpenExams = { switchTab(MainTab.Exams) },
                         onOpenLeaderboard = { pushRoute(SanzarRoute.Leaderboard) },
@@ -358,8 +374,28 @@ fun AppShell(
                     onBack = ::popRoute,
                     onSave = viewModel::updateProfile
                 )
+
+                is SanzarRoute.Settings -> SettingsScreen(
+                    state = state,
+                    onBack = ::popRoute,
+                    onOpenProfile = { switchTab(MainTab.Profile) },
+                    onOpenDictionary = { switchTab(MainTab.Dictionary) },
+                    onOpenPrivacyPolicy = { pushRoute(SanzarRoute.PrivacyPolicy) },
+                    onOpenTerms = { pushRoute(SanzarRoute.Terms) },
+                    onChangeLanguage = viewModel::setLanguage,
+                    onChangeTheme = viewModel::setThemeMode,
+                    onClearLocalCache = viewModel::clearLocalDictionaryCache,
+                    onSignInClick = viewModel::exitGuestToSignIn,
+                    onSignOut = viewModel::signOut,
+                    onDeleteAccount = viewModel::deleteAccount
+                )
+
+                is SanzarRoute.PrivacyPolicy -> PrivacyPolicyScreen(onBack = ::popRoute)
+
+                is SanzarRoute.Terms -> TermsScreen(onBack = ::popRoute)
             }
         }
+    }
     }
 }
 
@@ -372,8 +408,8 @@ private fun SanzarBottomBar(
     val palette = LocalSanzarPalette.current
 
     Surface(
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border),
+        color = palette.surface.copy(alpha = if (palette.isDark) 0.82f else 0.86f),
+        border = BorderStroke(1.dp, if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.72f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

@@ -333,7 +333,7 @@ class ApiClient(
         cursor: String? = null
     ): Triple<List<DictionaryEntry>, String?, Boolean> {
         val params = buildList {
-            if (lang == "zh" || lang == "zh-Hans" || lang == "en" || lang == "bn") add("lang=$lang")
+            if (lang == "zh" || lang == "zh-Hans" || lang == "en" || lang == "bn" || lang == "id") add("lang=$lang")
             if (query.isNotBlank()) add("q=${java.net.URLEncoder.encode(query.trim(), "UTF-8")}")
             if (hskLevel.isNotBlank()) add("hsk_level=${java.net.URLEncoder.encode(hskLevel, "UTF-8")}")
             if (partOfSpeech.isNotBlank()) add("part_of_speech=${java.net.URLEncoder.encode(partOfSpeech, "UTF-8")}")
@@ -355,7 +355,17 @@ class ApiClient(
             put("sourceLanguage", sourceLanguage)
             put("targetLanguage", targetLanguage)
         }
-        val resp = send("POST", "/v1/translation", body)
+        val resp = send("POST", "/v1/translation", body, requireAuth = false)
+        return resp.optJson() ?: JSONObject()
+    }
+
+    suspend fun fetchLanguageInsights(text: String, sourceLanguage: String, targetLanguage: String): JSONObject {
+        val body = JSONObject().apply {
+            put("text", text)
+            put("sourceLanguage", sourceLanguage)
+            put("targetLanguage", targetLanguage)
+        }
+        val resp = send("POST", "/v1/dictionary/insights", body, requireAuth = false)
         return resp.optJson() ?: JSONObject()
     }
 

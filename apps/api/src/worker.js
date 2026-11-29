@@ -17,7 +17,7 @@
 import { MIGRATIONS } from './schema.js';
 import { routeFeatures, serveCommunityMedia } from './features.js';
 import { routeAdmin } from './admin.js';
-import { searchDictionary, getDictionaryEntryDetails, handleDictionaryTts, routeDictionaryAuth } from './dictionary.js';
+import { searchDictionary, getDictionaryEntryDetails, handleDictionaryTts, routeDictionaryPublic, routeDictionaryAuth } from './dictionary.js';
 
 const ROLE_RANK = { student: 0, moderator: 1, teacher: 2, content_admin: 3, admin: 4, super_admin: 5 };
 const DEFAULT_LOGTO_ISSUER = '';
@@ -543,6 +543,11 @@ export async function handle(req, env, opts = {}) {
   }
   if (m === 'GET' && path === '/v1/dictionary/tts') {
     return handleDictionaryTts(normUrl);
+  }
+  if (m === 'POST' && (path === '/v1/translation' || path === '/v1/translation/detect' || path === '/v1/dictionary/insights')) {
+    await rateLimit(env, `ip:${ctx.ip || 'anon'}:dict`, RATE.write);
+    const pubDict = await routeDictionaryPublic(req, env, normUrl);
+    if (pubDict) return pubDict;
   }
 
   if ((m === 'GET' || m === 'HEAD') && path.startsWith('/v1/media/release/')) {

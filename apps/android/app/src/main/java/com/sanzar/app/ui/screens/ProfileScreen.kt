@@ -16,9 +16,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sanzar.app.core.LocalStrings
+import com.sanzar.app.core.SanzarLanguages
 import com.sanzar.app.data.model.Level
 import com.sanzar.app.ui.SanzarUiState
 import com.sanzar.app.ui.components.SanzarCard
+import com.sanzar.app.ui.components.SanzarPill
 import com.sanzar.app.ui.theme.LocalSanzarPalette
 import com.sanzar.app.ui.theme.SanzarColors
 import com.sanzar.app.ui.theme.SanzarRadius
@@ -30,6 +32,9 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     state: SanzarUiState,
     onEditProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenExams: () -> Unit,
     onOpenLeaderboard: () -> Unit,
@@ -46,11 +51,16 @@ fun ProfileScreen(
     val palette = LocalSanzarPalette.current
     val scope = rememberCoroutineScope()
 
+    val isGuest = state.authUser == null
     val p = state.profile
     val level = state.catalog?.levels?.firstOrNull { it.id == (p?.levelId ?: state.selectedLevelId) }
-    val displayName = p?.displayName?.ifBlank { null }
-        ?: state.authUser?.displayName
-        ?: if (state.guestMode) s("guestMode") else "Sanzar Student"
+    val displayName = if (isGuest) {
+        state.guestDisplayName.ifBlank { "Guest Learner" }
+    } else {
+        p?.displayName?.ifBlank { null }
+            ?: state.authUser?.displayName
+            ?: "Sanzar Student"
+    }
     val email = p?.email?.ifBlank { null } ?: state.authUser?.email.orEmpty()
 
     var visExpanded by remember { mutableStateOf(false) }
@@ -61,11 +71,11 @@ fun ProfileScreen(
     var deleteError by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        containerColor = palette.bg,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(s("profile")) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette.bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->
@@ -97,9 +107,25 @@ fun ProfileScreen(
                         }
                         Spacer(Modifier.width(SanzarSpace.S4.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(displayName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(displayName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                SanzarPill(
+                                    text = if (isGuest) s("guestProfile") else "Synced",
+                                    containerColor = if (isGuest) palette.primarySoft else SanzarColors.Success.copy(alpha = 0.14f),
+                                    contentColor = if (isGuest) palette.primary else SanzarColors.Success
+                                )
+                            }
                             if (email.isNotEmpty()) {
                                 Text(email, style = MaterialTheme.typography.bodySmall, color = palette.text2)
+                            } else if (isGuest) {
+                                Text(
+                                    "Local device profile · ${state.savedVocabulary.size} saved · ${state.translationHistory.size} history",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.muted
+                                )
                             }
                             if (level != null) {
                                 Text(level.name(s.lang), style = MaterialTheme.typography.bodySmall, color = palette.muted)
@@ -112,13 +138,41 @@ fun ProfileScreen(
             item {
                 SanzarCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
-                        ProfileNavRow(icon = Icons.Rounded.Edit, title = s("editProfile"), onClick = onEditProfile)
+                        ProfileNavRow(
+                            icon = Icons.Rounded.Edit,
+                            title = if (isGuest) s("editGuestProfile") else s("editProfile"),
+                            onClick = onEditProfile
+                        )
                         HorizontalDivider(color = palette.border)
+                        ProfileNavRow(icon = Icons.Rounded.Settings, title = s("settings"), onClick = onOpenSettings)
+                        HorizontalDivider(color = palette.border)
+                        if (p?.isStaff == true) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            ProfileNavRow(
+                                icon = Icons.Rounded.AdminPanelSettings,
+                                title = "Admin Dashboard",
+                                onClick = {
+                                    runCatching {
+                                        ctx.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse("https://sanzar.pro/admin")
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                            HorizontalDivider(color = palette.border)
+                        }
                         ProfileNavRow(icon = Icons.Rounded.Insights, title = s("progress"), onClick = onOpenProgress)
                         HorizontalDivider(color = palette.border)
                         ProfileNavRow(icon = Icons.Rounded.Assignment, title = s("exams"), onClick = onOpenExams)
                         HorizontalDivider(color = palette.border)
                         ProfileNavRow(icon = Icons.Rounded.Leaderboard, title = s("leaderboard"), onClick = onOpenLeaderboard)
+                        HorizontalDivider(color = palette.border)
+                        ProfileNavRow(icon = Icons.Rounded.VerifiedUser, title = s("privacyPolicy"), onClick = onOpenPrivacyPolicy)
+                        HorizontalDivider(color = palette.border)
+                        ProfileNavRow(icon = Icons.Rounded.Description, title = s("termsAndConditions"), onClick = onOpenTerms)
                         HorizontalDivider(color = palette.border)
 
                         // Visibility
@@ -166,14 +220,10 @@ fun ProfileScreen(
                             Spacer(Modifier.width(SanzarSpace.S3.dp))
                             Text(s("language"), modifier = Modifier.weight(1f))
                             Box {
-                                val label = when (state.language) {
-                                    "bn" -> "বাংলা"
-                                    "zh" -> "中文"
-                                    else -> "English"
-                                }
+                                val label = SanzarLanguages.UI_LANGUAGES.firstOrNull { it.first == state.language }?.second ?: "English"
                                 Text(label, color = palette.primary, fontWeight = FontWeight.SemiBold)
                                 DropdownMenu(expanded = langExpanded, onDismissRequest = { langExpanded = false }) {
-                                    listOf("bn" to "বাংলা", "en" to "English", "zh" to "中文").forEach { (code, text) ->
+                                    SanzarLanguages.UI_LANGUAGES.forEach { (code, text) ->
                                         DropdownMenuItem(
                                             text = { Text(text) },
                                             onClick = {
@@ -419,9 +469,24 @@ fun EditProfileScreen(
     val palette = LocalSanzarPalette.current
     val scope = rememberCoroutineScope()
 
-    var name by remember { mutableStateOf(state.profile?.displayName ?: state.authUser?.displayName ?: "") }
-    var institution by remember { mutableStateOf(state.profile?.institution ?: "") }
-    var group by remember { mutableStateOf(state.profile?.group ?: "") }
+    var name by remember {
+        mutableStateOf(
+            if (state.authUser == null) state.guestDisplayName
+            else state.profile?.displayName ?: state.authUser.displayName ?: ""
+        )
+    }
+    var institution by remember {
+        mutableStateOf(
+            if (state.authUser == null) state.guestInstitution
+            else state.profile?.institution ?: ""
+        )
+    }
+    var group by remember {
+        mutableStateOf(
+            if (state.authUser == null) state.guestGroup
+            else state.profile?.group ?: ""
+        )
+    }
     var selectedLevel by remember { mutableStateOf(state.profile?.levelId ?: state.selectedLevelId) }
     var levelMenuOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }

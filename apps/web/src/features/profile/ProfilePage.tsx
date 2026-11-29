@@ -3,7 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
+  LogIn,
   LogOut,
+  RefreshCw,
+  Settings as SettingsIcon,
   Shield,
   CloudOff,
 } from 'lucide-react';
@@ -13,13 +16,16 @@ import { apiRequest, errorText, fetchCatalogWithCache } from '../../lib/api-clie
 import { localizedName, type Lang } from '../../lib/i18n';
 import { LEVELS, type AppNotification } from '../../lib/models';
 import { useToast } from '../../components/SanzarUI';
+import { getGuestDictionaryCounts } from '../dictionary/dictionary-db';
 
 export const ProfilePage: React.FC = () => {
-  const { user, profile, isStaff, guestMode, updateProfile, signOut } = useAuth();
+  const { user, profile, guestProfile, isStaff, updateProfile, updateGuestProfile, signOut } = useAuth();
   const { lang, setLang, themeMode, setThemeMode, t } = useSettings();
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const isGuest = !user;
+  const activeProfile = profile ?? guestProfile;
 
   const catQuery = useQuery({
     queryKey: ['catalog'],
@@ -36,43 +42,36 @@ export const ProfilePage: React.FC = () => {
     retry: false,
   });
 
-  const [name, setName] = useState(profile?.display_name || '');
-  const [levelId, setLevelId] = useState(profile?.level_id || '');
-  const [nativeLang, setNativeLang] = useState<Lang>((profile?.locale as Lang) || lang);
-  const [institution, setInstitution] = useState(profile?.institution || '');
+  const [name, setName] = useState(activeProfile?.display_name || '');
+  const [levelId, setLevelId] = useState(activeProfile?.level_id || '');
+  const [nativeLang, setNativeLang] = useState<Lang>((activeProfile?.locale as Lang) || lang);
+  const [institution, setInstitution] = useState(activeProfile?.institution || '');
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>(
-    profile?.profile_visibility || 'private'
+    activeProfile?.profile_visibility || 'private'
   );
   const [saving, setSaving] = useState(false);
+  const [guestCounts, setGuestCounts] = useState<{ savedCount: number; historyCount: number }>({
+    savedCount: 0,
+    historyCount: 0,
+  });
 
   useEffect(() => {
     setNativeLang(lang);
   }, [lang]);
 
   useEffect(() => {
-    if (!profile) return;
-    setName(profile.display_name || '');
-    setLevelId(profile.level_id || '');
-    setInstitution(profile.institution || '');
-    setVisibility(profile.profile_visibility || 'private');
-  }, [profile]);
+    if (!activeProfile) return;
+    setName(activeProfile.display_name || '');
+    setLevelId(activeProfile.level_id || '');
+    setInstitution(activeProfile.institution || '');
+    setVisibility(activeProfile.profile_visibility || 'private');
+  }, [activeProfile]);
 
-  if (!user) {
-    return (
-      <div className="sanzar-card p-8 text-center max-w-md mx-auto my-8 space-y-4">
-        <h1 className="text-xl font-bold">{t('profile')}</h1>
-        <p className="text-sm text-sanzar-text2">
-          {guestMode ? t('guestMode') : t('tagline')}
-        </p>
-        <Link
-          to="/login"
-          className="inline-block px-5 py-2.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary font-semibold text-sm"
-        >
-          {t('signIn')}
-        </Link>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (isGuest) {
+      void getGuestDictionaryCounts().then(setGuestCounts);
+    }
+  }, [isGuest]);
 
   const levels = catQuery.data?.catalog.levels?.length
     ? catQuery.data.catalog.levels
@@ -86,15 +85,27 @@ export const ProfilePage: React.FC = () => {
     }
     setSaving(true);
     try {
-      await updateProfile({
-        display_name: name.trim(),
-        institution: institution.trim(),
-        ...(levelId ? { level_id: levelId } : {}),
-        locale: nativeLang,
-        profile_visibility: visibility,
-      });
-      setLang(nativeLang);
-      toast(t('saved'));
+      if (isGuest) {
+        updateGuestProfile({
+          display_name: name.trim(),
+          institution: institution.trim(),
+          level_id: levelId || 'zh',
+          locale: nativeLang,
+          profile_visibility: visibility,
+        });
+        setLang(nativeLang);
+        toast('Guest profile saved locally — will sync when you sign in');
+      } else {
+        await updateProfile({
+          display_name: name.trim(),
+          institution: institution.trim(),
+          ...(levelId ? { level_id: levelId } : {}),
+          locale: nativeLang,
+          profile_visibility: visibility,
+        });
+        setLang(nativeLang);
+        toast(t('saved'));
+      }
     } catch (err) {
       toast(errorText(err));
     } finally {
@@ -105,23 +116,59 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('profile')}</h1>
-        {catQuery.data?.offline && (
-          <span className="sanzar-pill gap-1">
-            <CloudOff className="w-3.5 h-3.5" /> {t('offline')}
-          </span>
-        )}
+        <h1 className="text-2xl font-extrabold">{isGuest ? 'Guest Profile' : t('profile')}</h1>
+        <div className="flex items-center gap-2">
+          {catQuery.data?.offline && (
+            <span className="sanzar-pill gap-1">
+              <CloudOff className="w-3.5 h-3.5" /> {t('offline')}
+            </span>
+          )}
+          <Link
+            to="/settings"
+            className="sanzar-pill gap-1.5 hover:text-sanzar-primary transition"
+          >
+            <SettingsIcon className="w-3.5 h-3.5" /> {t('settings')}
+          </Link>
+        </div>
       </div>
+
+      {isGuest && (
+        <div className="sanzar-card p-4 bg-sanzar-primarySoft/60 border-sanzar-primary/25 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs text-sanzar-text2">
+            <RefreshCw className="w-4 h-4 text-sanzar-primary shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-sanzar-text">Temporary Guest Profile (Local Cache Active)</p>
+              <p className="mt-0.5">
+                Customize your profile and use the Dictionary freely ({guestCounts.savedCount} saved words,{' '}
+                {guestCounts.historyCount} history items cached). Everything syncs automatically when you sign in.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/login"
+            className="px-4 py-2 rounded-xl bg-sanzar-primary text-sanzar-onPrimary font-bold text-xs inline-flex items-center gap-1.5 shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" /> {t('signIn')} &amp; Sync
+          </Link>
+        </div>
+      )}
 
       {/* Header Card */}
       <div className="sanzar-card p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4">
         <div className="w-16 h-16 rounded-full bg-sanzar-primarySoft text-sanzar-primary font-black text-2xl flex items-center justify-center shrink-0">
-          {(profile?.display_name || user.email || '?')[0].toUpperCase()}
+          {(activeProfile?.display_name || user?.email || 'G')[0].toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="font-bold text-lg truncate">{profile?.display_name || user.email}</h2>
-          <p className="text-sm text-sanzar-muted truncate">{profile?.email || user.email}</p>
+          <h2 className="font-bold text-lg truncate">{activeProfile?.display_name || user?.email || 'Guest Learner'}</h2>
+          <p className="text-sm text-sanzar-muted truncate">
+            {isGuest ? 'Guest session · Not signed in yet' : profile?.email || user?.email}
+          </p>
           <div className="flex flex-wrap gap-2 mt-1.5">
+            {isGuest && (
+              <span className="sanzar-pill bg-sanzar-primarySoft text-sanzar-primary border-sanzar-primary/25">
+                Guest Mode
+              </span>
+            )}
             {levelId && (
               <span className="sanzar-pill">
                 {localizedName(levels.find((l) => l.id === levelId), lang, levelId)}
@@ -224,7 +271,11 @@ export const ProfilePage: React.FC = () => {
                 const v = e.target.value as Lang;
                 setLang(v);
                 setNativeLang(v);
-                void updateProfile({ locale: v }).catch(() => {});
+                if (user) {
+                  void updateProfile({ locale: v }).catch(() => {});
+                } else {
+                  updateGuestProfile({ locale: v });
+                }
               }}
               className="sanzar-input text-sm"
             >
@@ -248,7 +299,8 @@ export const ProfilePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Notifications Summary */}
+      {/* Notifications Summary (signed-in users) */}
+      {user && (
       <div className="sanzar-card p-6 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-base flex items-center gap-2">
@@ -309,18 +361,41 @@ export const ProfilePage: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
-      {/* Sign Out */}
-      <div className="sanzar-card p-4 flex items-center justify-start">
-        <button
-          onClick={async () => {
-            await signOut();
-            navigate('/');
-          }}
-          className="px-5 py-2.5 rounded-xl border border-sanzar-border font-semibold text-sm flex items-center gap-2 hover:bg-sanzar-surface2 transition"
-        >
-          <LogOut className="w-4 h-4" /> {t('signOut')}
-        </button>
+      {/* Sign Out / Legal Shortcut */}
+      <div className="sanzar-card p-4 flex flex-wrap items-center justify-between gap-3">
+        {user ? (
+          <button
+            onClick={async () => {
+              await signOut();
+              navigate('/');
+            }}
+            className="px-5 py-2.5 rounded-xl border border-sanzar-border font-semibold text-sm flex items-center gap-2 hover:bg-sanzar-surface2 transition"
+          >
+            <LogOut className="w-4 h-4" /> {t('signOut')}
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            className="px-5 py-2.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary font-semibold text-sm inline-flex items-center gap-2"
+          >
+            <LogIn className="w-4 h-4" /> {t('signIn')} &amp; Sync
+          </Link>
+        )}
+        <div className="flex items-center gap-3 text-xs font-semibold text-sanzar-muted">
+          <Link to="/settings" className="hover:text-sanzar-primary hover:underline">
+            {t('settings')}
+          </Link>
+          <span>·</span>
+          <Link to="/privacy-policy" className="hover:text-sanzar-primary hover:underline">
+            Privacy Policy
+          </Link>
+          <span>·</span>
+          <Link to="/terms-and-conditions" className="hover:text-sanzar-primary hover:underline">
+            Terms
+          </Link>
+        </div>
       </div>
     </div>
   );

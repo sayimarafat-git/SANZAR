@@ -7,6 +7,7 @@
  *  - sync_meta (incremental sync cursors per UID)
  */
 import { apiRequest } from '../../lib/api-client';
+import { GUEST_UID } from '../../lib/guest-profile';
 import type { DictLangCode, SavedVocabularyItem, TranslationHistoryItem } from '../../lib/models';
 
 const DB_NAME = 'sanzar_dictionary_v1';
@@ -373,4 +374,130 @@ export async function syncTranslationHistory(uid: string): Promise<TranslationHi
     // Offline or transient failure: local records remain pending
   }
   return getLocalTranslationHistory(uid);
+}
+
+/* ============================== guest -> account cache migration ============================== */
+export async function getGuestDictionaryCounts(): Promise<{ savedCount: number; historyCount: number }> {
+  const [saved, history] = await Promise.all([
+    getLocalSavedVocabulary(GUEST_UID),
+    getLocalTranslationHistory(GUEST_UID),
+  ]);
+  return { savedCount: saved.length, historyCount: history.length };
+}
+
+export async function migrateGuestDictionaryToUser(
+  realUid: string
+): Promise<{ savedCount: number; historyCount: number }> {
+  if (!realUid || realUid === GUEST_UID) return { savedCount: 0, historyCount: 0 };
+  let savedCount = 0;
+  let historyCount = 0;
+
+  try {
+    const [guestSaved, userSaved, guestHist, userHist] = await Promise.all([
+      txPromise<SavedVocabularyItem[]>('saved_vocabulary', 'readonly', (s) => s.index('by_user').getAll(GUEST_UID)),
+      txPromise<SavedVocabularyItem[]>('saved_vocabulary', 'readonly', (s) => s.index('by_user').getAll(realUid)),
+      txPromise<TranslationHistoryItem[]>('translation_history', 'readonly', (s) => s.index('by_user').getAll(GUEST_UID)),
+      txPromise<TranslationHistoryItem[]>('translation_history', 'readonly', (s) => s.index('by_user').getAll(realUid)),
+    ]);
+
+    const activeGuestSaved = guestSaved.filter((r) => !r.deleted_at);
+    const activeGuestHist = guestHist.filter((r) => !r.deleted_at);
+
+    if (activeGuestSaved.length > 0) {
+      const existingKeys = new Set(
+        userSaved
+          .filter((r) => !r.deleted_at)
+          .map((r) => `${r.dictionary_entry_id || ''}::${r.source_language}::${r.target_language}::${r.word.trim().toLowerCase()}`)
+      );
+      const db = await openDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('saved_vocabulary', 'readwrite');
+        const store = tx.objectStore('saved_vocabulary');
+        const nowMs = Date.now();
+        for (const item of guestSaved) {
+          store.delete(item.id);
+          if (item.deleted_at) continue;
+          const k = `${item.dictionary_entry_id || ''}::${item.source_language}::${item.target_language}::${item.word.trim().toLowerCase()}`;
+          if (existingKeys.has(k)) continue;
+          existingKeys.add(k);
+          const migratedId = item.dictionary_entry_id
+            ? `sv_${item.dictionary_entry_id}`
+            : `sv_g_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
+          store.put({
+            ...item,
+            id: migratedId,
+            user_id: realUid,
+            updated_at: nowMs,
+            deleted_at: null,
+            sync_status: 'pending',
+          });
+          savedCount++;
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    if (activeGuestHist.length > 0) {
+      const existingHistKeys = new Set(userHist.filter((r) => !r.deleted_at).map((r) => historyDedupKey(r)));
+      const db = await openDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('translation_history', 'readwrite');
+        const store = tx.objectStore('translation_history');
+        const nowMs = Date.now();
+        for (const item of guestHist) {
+          store.delete(item.id);
+          if (item.deleted_at) continue;
+          const k = historyDedupKey(item);
+          if (existingHistKeys.has(k)) continue;
+          existingHistKeys.add(k);
+          store.put({
+            ...item,
+            id: `th_g_${nowMs}_${Math.random().toString(36).slice(2, 8)}`,
+            user_id: realUid,
+            updated_at: nowMs,
+            deleted_at: null,
+            sync_status: 'pending',
+          });
+          historyCount++;
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+  } catch {
+    // Non-fatal migration error
+  }
+
+  return { savedCount, historyCount };
+}
+
+export async function clearGuestDictionaryData(): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['saved_vocabulary', 'translation_history', 'translation_cache'], 'readwrite');
+      const sv = tx.objectStore('saved_vocabulary');
+      const th = tx.objectStore('translation_history');
+      sv.index('by_user').openCursor(GUEST_UID).onsuccess = (ev) => {
+        const c = (ev.target as IDBRequest<IDBCursorWithValue | null>).result;
+        if (c) {
+          c.delete();
+          c.continue();
+        }
+      };
+      th.index('by_user').openCursor(GUEST_UID).onsuccess = (ev) => {
+        const c = (ev.target as IDBRequest<IDBCursorWithValue | null>).result;
+        if (c) {
+          c.delete();
+          c.continue();
+        }
+      };
+      tx.objectStore('translation_cache').clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Non-fatal
+  }
 }

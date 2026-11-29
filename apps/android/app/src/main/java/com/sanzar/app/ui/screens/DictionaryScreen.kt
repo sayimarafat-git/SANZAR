@@ -4,8 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,57 +22,30 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sanzar.app.core.LocalStrings
+import com.sanzar.app.core.SanzarLanguages
 import com.sanzar.app.data.model.DictionaryEntry
+import com.sanzar.app.data.model.LanguageInsights
 import com.sanzar.app.ui.SanzarUiState
 import com.sanzar.app.ui.components.EmptyStateView
 import com.sanzar.app.ui.components.SanzarCard
 import com.sanzar.app.ui.components.SanzarPill
 import com.sanzar.app.ui.theme.LocalSanzarPalette
+import com.sanzar.app.ui.theme.SanzarColors
 import com.sanzar.app.ui.theme.SanzarRadius
 import com.sanzar.app.ui.theme.SanzarSpace
 import kotlinx.coroutines.delay
-import java.util.Locale
-
-private fun langShortLabel(code: String): String = when (code) {
-    "zh", "zh-Hans" -> "中文"
-    "bn" -> "BN"
-    else -> "EN"
-}
-
-private fun langFullLabel(code: String): String = when (code) {
-    "zh", "zh-Hans" -> "简体中文"
-    "bn" -> "বাংলা"
-    else -> "English"
-}
-
-private fun detectClientScript(text: String): String? {
-    val s = text.trim()
-    if (s.isEmpty()) return null
-    var bn = 0
-    var zh = 0
-    var latin = 0
-    for (ch in s) {
-        val cp = ch.code
-        when {
-            cp in 0x0980..0x09FF -> bn++
-            cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF -> zh++
-            cp in 0x0041..0x005A || cp in 0x0061..0x007A -> latin++
-        }
-    }
-    if (bn == 0 && zh == 0 && latin == 0) return null
-    return when {
-        bn >= zh && bn >= latin && bn > 0 -> "bn"
-        zh >= bn && zh >= latin && zh > 0 -> "zh-Hans"
-        else -> "en"
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +53,8 @@ fun DictionaryScreen(
     state: SanzarUiState,
     onSearch: (query: String, lang: String, hskLevel: String, partOfSpeech: String, loadMore: Boolean) -> Unit,
     onTranslate: (text: String, sourceLang: String, targetLang: String) -> Unit,
+    onFetchInsights: (text: String, sourceLang: String, targetLang: String) -> Unit,
+    onSelectTargetLang: (String) -> Unit,
     onLoadPersonal: () -> Unit,
     onToggleSave: (DictionaryEntry) -> Unit,
     onSaveTranslation: (word: String, meaning: String, sourceLang: String, targetLang: String) -> Unit,
@@ -91,21 +69,34 @@ fun DictionaryScreen(
 
     // Unified search + inline translation state
     var query by remember { mutableStateOf("") }
-    var targetLang by remember { mutableStateOf("bn") }
+    var targetLang by remember(state.selectedTargetLang, state.language) {
+        mutableStateOf(state.selectedTargetLang ?: SanzarLanguages.getDefaultTargetLang(state.language))
+    }
     var langFilter by remember { mutableStateOf("all") }
-    var hskFilter by remember { mutableStateOf("") }
+    var levelFilter by remember { mutableStateOf("") }
     var posFilter by remember { mutableStateOf("") }
 
     // Saved search & Flashcard review mode
     var savedSearch by remember { mutableStateOf("") }
     var flashcardMode by remember { mutableStateOf(false) }
-    var cardIndex by remember { mutableStateOf(0) }
+    var cardIndex by remember { mutableIntStateOf(0) }
     var cardFlipped by remember { mutableStateOf(false) }
 
-    val detectedLang = remember(query) { detectClientScript(query) }
+    // Writing practice modal
+    var practiceEntry by remember { mutableStateOf<DictionaryEntry?>(null) }
+
+    val detectedLang = remember(query) { SanzarLanguages.detectClientScript(query) }
     LaunchedEffect(detectedLang) {
         if (detectedLang != null && detectedLang == targetLang) {
-            targetLang = if (detectedLang == "en") "bn" else "en"
+            val next = if (detectedLang == "en") SanzarLanguages.getDefaultTargetLang(state.language).takeIf { it != "en" } ?: "zh-Hans" else "en"
+            targetLang = next
+        }
+    }
+
+    val availableLevels = remember(langFilter) { SanzarLanguages.levelsForFilter(langFilter) }
+    LaunchedEffect(langFilter) {
+        if (levelFilter.isNotEmpty() && !availableLevels.contains(levelFilter)) {
+            levelFilter = ""
         }
     }
 
@@ -121,12 +112,7 @@ fun DictionaryScreen(
 
     fun speak(text: String, langCode: String, rate: Float = 1.0f) {
         if (text.isBlank()) return
-        val locale = when (langCode) {
-            "zh", "zh-Hans" -> Locale.SIMPLIFIED_CHINESE
-            "bn" -> Locale("bn", "BD")
-            else -> Locale.US
-        }
-        tts?.language = locale
+        tts?.language = SanzarLanguages.ttsLocale(langCode)
         tts?.setSpeechRate(rate)
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sanzar_tts")
     }
@@ -142,10 +128,10 @@ fun DictionaryScreen(
         }
     }
 
-    LaunchedEffect(activeTab, query, langFilter, hskFilter, posFilter) {
+    LaunchedEffect(activeTab, query, langFilter, levelFilter, posFilter) {
         if (activeTab == "dictionary") {
             delay(250)
-            onSearch(query, langFilter, hskFilter, posFilter, false)
+            onSearch(query, langFilter, levelFilter, posFilter, false)
         }
     }
 
@@ -163,11 +149,11 @@ fun DictionaryScreen(
     }
 
     Scaffold(
-        containerColor = palette.bg,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(s("dictionary"), fontWeight = FontWeight.ExtraBold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = palette.bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->
@@ -178,7 +164,7 @@ fun DictionaryScreen(
             contentPadding = PaddingValues(start = SanzarSpace.S4.dp, end = SanzarSpace.S4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(SanzarSpace.S3.dp)
         ) {
-            // Compact 3-Tab Switcher (outside hero, clean native surface)
+            // Compact 3-Tab Switcher
             item {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -186,8 +172,8 @@ fun DictionaryScreen(
                 ) {
                     listOf(
                         "dictionary" to "Search",
-                        "saved" to "Saved (${state.savedVocabulary.size})",
-                        "history" to "History (${state.translationHistory.size})"
+                        "saved" to "${s("savedWords")} (${state.savedVocabulary.size})",
+                        "history" to "${s("history")} (${state.translationHistory.size})"
                     ).forEach { (key, label) ->
                         FilterChip(
                             selected = activeTab == key,
@@ -201,7 +187,7 @@ fun DictionaryScreen(
                 }
             }
 
-            // Standalone Spotlight Search Card (outside header)
+            // Standalone Spotlight Search Card
             if (activeTab == "dictionary") {
                 item {
                     SanzarCard(modifier = Modifier.fillMaxWidth()) {
@@ -212,7 +198,7 @@ fun DictionaryScreen(
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = { Text("Word, Pinyin (nihao), or sentence…") },
+                                placeholder = { Text(s("searchDictionary")) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.primary)
                                 },
@@ -239,26 +225,27 @@ fun DictionaryScreen(
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    listOf("bn" to "→ বাংলা", "en" to "→ EN", "zh-Hans" to "→ 中文")
-                                        .forEach { (code, label) ->
-                                            FilterChip(
-                                                selected = targetLang == code,
-                                                onClick = {
-                                                    targetLang = code
-                                                    if (query.isNotBlank()) {
-                                                        val src = if (langFilter == "all") "auto" else langFilter
-                                                        onTranslate(query, src, code)
-                                                    }
-                                                },
-                                                label = { Text(label) }
-                                            )
-                                        }
+                                    SanzarLanguages.DICTIONARY_LANGUAGES.forEach { langMeta ->
+                                        FilterChip(
+                                            selected = targetLang == langMeta.code,
+                                            onClick = {
+                                                targetLang = langMeta.code
+                                                onSelectTargetLang(langMeta.code)
+                                                if (query.isNotBlank()) {
+                                                    val src = if (langFilter == "all") "auto" else langFilter
+                                                    onTranslate(query, src, langMeta.code)
+                                                }
+                                            },
+                                            label = { Text("→ ${langMeta.short}") }
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Button(
                                     onClick = {
                                         val src = if (langFilter == "all") "auto" else langFilter
                                         onTranslate(query, src, targetLang)
+                                        onFetchInsights(query, src, targetLang)
                                     },
                                     enabled = !state.translating && query.isNotBlank(),
                                     shape = RoundedCornerShape(12.dp)
@@ -273,7 +260,7 @@ fun DictionaryScreen(
 
                             if (detectedLang != null) {
                                 Text(
-                                    text = "Detected: ${langFullLabel(detectedLang)} → ${langFullLabel(targetLang)}",
+                                    text = "Detected: ${SanzarLanguages.fullLabel(detectedLang)} → ${SanzarLanguages.fullLabel(targetLang)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.primary
                                 )
@@ -284,12 +271,20 @@ fun DictionaryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("Try:", style = MaterialTheme.typography.labelSmall, color = palette.muted)
-                                    listOf("你好" to "bn", "ধন্যবাদ" to "en", "Knowledge" to "zh-Hans").forEach { (w, tgt) ->
+                                    listOf(
+                                        "你好" to "bn",
+                                        "ধন্যবাদ" to "en",
+                                        "Terima kasih" to "en",
+                                        "Knowledge" to "zh-Hans",
+                                        "学习" to "en"
+                                    ).forEach { (w, tgt) ->
                                         AssistChip(
                                             onClick = {
                                                 query = w
                                                 targetLang = tgt
-                                                if (state.authUser != null) onTranslate(w, "auto", tgt)
+                                                onSelectTargetLang(tgt)
+                                                onTranslate(w, "auto", tgt)
+                                                onFetchInsights(w, "auto", tgt)
                                             },
                                             label = { Text(w) }
                                         )
@@ -331,7 +326,7 @@ fun DictionaryScreen(
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         SanzarPill(
-                                            text = "${langShortLabel(state.translationDetectedLang.ifBlank { "en" })} → ${langShortLabel(targetLang)}"
+                                            text = "${SanzarLanguages.shortLabel(state.translationDetectedLang.ifBlank { "en" })} → ${SanzarLanguages.shortLabel(targetLang)}"
                                         )
                                         if (state.translationProvider.isNotBlank()) {
                                             SanzarPill(text = state.translationProvider)
@@ -347,19 +342,17 @@ fun DictionaryScreen(
                                         IconButton(onClick = { copyToClipboard(state.translationOutput) }) {
                                             Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = palette.text2)
                                         }
-                                        if (state.authUser != null) {
-                                            IconButton(
-                                                onClick = {
-                                                    onSaveTranslation(
-                                                        query.trim(),
-                                                        state.translationOutput,
-                                                        state.translationDetectedLang.ifBlank { "en" },
-                                                        targetLang
-                                                    )
-                                                }
-                                            ) {
-                                                Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save", tint = palette.primary)
+                                        IconButton(
+                                            onClick = {
+                                                onSaveTranslation(
+                                                    query.trim(),
+                                                    state.translationOutput,
+                                                    state.translationDetectedLang.ifBlank { "en" },
+                                                    targetLang
+                                                )
                                             }
+                                        ) {
+                                            Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save", tint = palette.primary)
                                         }
                                     }
                                 }
@@ -377,36 +370,55 @@ fun DictionaryScreen(
                     }
                 }
 
-                // Language & HSK filters
-                item {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(SanzarSpace.S2.dp)
-                    ) {
-                        listOf("all" to s("allWords"), "zh-Hans" to "简体中文", "en" to "English", "bn" to "বাংলা")
-                            .forEach { (key, label) ->
-                                FilterChip(
-                                    selected = langFilter == key,
-                                    onClick = { langFilter = key },
-                                    label = { Text(label) }
-                                )
-                            }
+                // Language Insights Panel (matching web LanguageInsightsPanel)
+                if (query.isNotBlank() && (state.insightsLoading || state.languageInsights != null)) {
+                    item {
+                        LanguageInsightsCard(
+                            insights = state.languageInsights,
+                            loading = state.insightsLoading,
+                            onPickWord = { picked ->
+                                query = picked
+                                onTranslate(picked, "auto", targetLang)
+                            },
+                            onSpeak = { txt, code -> speak(txt, code, 1.0f) }
+                        )
                     }
                 }
 
+                // Language filters (4 languages: All, EN, 中文, বাংলা, Bahasa Indonesia)
                 item {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(SanzarSpace.S2.dp)
                     ) {
-                        listOf("" to "All HSK", "HSK 1" to "HSK 1", "HSK 2" to "HSK 2", "HSK 3" to "HSK 3", "HSK 4" to "HSK 4", "HSK 5" to "HSK 5", "HSK 6" to "HSK 6")
-                            .forEach { (key, label) ->
-                                FilterChip(
-                                    selected = hskFilter == key,
-                                    onClick = { hskFilter = key },
-                                    label = { Text(label) }
-                                )
-                            }
+                        FilterChip(
+                            selected = langFilter == "all",
+                            onClick = { langFilter = "all" },
+                            label = { Text(s("allWords")) }
+                        )
+                        SanzarLanguages.DICTIONARY_LANGUAGES.forEach { langMeta ->
+                            FilterChip(
+                                selected = langFilter == langMeta.code,
+                                onClick = { langFilter = langMeta.code },
+                                label = { Text(langMeta.nativeLabel) }
+                            )
+                        }
+                    }
+                }
+
+                // Dynamic Level filters (HSK / CEFR / BIPA-CEFR matching web)
+                item {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(SanzarSpace.S2.dp)
+                    ) {
+                        availableLevels.forEach { lvl ->
+                            FilterChip(
+                                selected = levelFilter == lvl,
+                                onClick = { levelFilter = lvl },
+                                label = { Text(if (lvl.isEmpty()) "All Levels" else lvl) }
+                            )
+                        }
                     }
                 }
 
@@ -421,6 +433,18 @@ fun DictionaryScreen(
                 } else {
                     items(state.dictionaryEntries, key = { it.id }) { entry ->
                         val saved = savedEntryIds.contains(entry.id) || savedEntryIds.contains("sv_${entry.id}")
+                        val visibleLangs = remember(entry, state.language, state.profile?.locale, targetLang, langFilter, query) {
+                            SanzarLanguages.getVisibleMeaningLanguages(
+                                entry = entry,
+                                uiLang = state.language,
+                                profileLocale = state.profile?.locale,
+                                selectedTargetLang = targetLang,
+                                langFilter = langFilter,
+                                searchQuery = query
+                            )
+                        }
+                        val langTint = SanzarColors.forDictLang(entry.language)
+
                         SanzarCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(SanzarSpace.S4.dp),
@@ -442,7 +466,11 @@ fun DictionaryScreen(
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            SanzarPill(text = langShortLabel(entry.language))
+                                            SanzarPill(
+                                                text = SanzarLanguages.shortLabel(entry.language),
+                                                containerColor = langTint.copy(alpha = 0.14f),
+                                                contentColor = langTint
+                                            )
                                             if (entry.partOfSpeech.isNotEmpty()) SanzarPill(text = entry.partOfSpeech)
                                             if (entry.hskLevel.isNotEmpty()) SanzarPill(text = entry.hskLevel)
                                         }
@@ -450,28 +478,46 @@ fun DictionaryScreen(
                                     IconButton(onClick = { speak(entry.word, entry.language, 1.0f) }) {
                                         Icon(Icons.Rounded.VolumeUp, contentDescription = "Pronounce", tint = palette.primary)
                                     }
+                                    IconButton(onClick = { practiceEntry = entry }) {
+                                        Icon(Icons.Rounded.Draw, contentDescription = s("writingPractice"), tint = palette.text2)
+                                    }
                                     IconButton(onClick = { copyToClipboard(entry.word) }) {
                                         Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = palette.muted)
                                     }
-                                    if (state.authUser != null) {
-                                        IconButton(onClick = { onToggleSave(entry) }) {
-                                            Icon(
-                                                imageVector = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                                contentDescription = s("savedWords"),
-                                                tint = if (saved) palette.primary else palette.muted
+                                    IconButton(onClick = { onToggleSave(entry) }) {
+                                        Icon(
+                                            imageVector = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                            contentDescription = s("savedWords"),
+                                            tint = if (saved) palette.primary else palette.muted
+                                        )
+                                    }
+                                }
+
+                                // Regional-on-demand + EN/ZH always-visible meanings (matching web!)
+                                visibleLangs.forEach { mLang ->
+                                    val text = SanzarLanguages.getEntryMeaning(entry, mLang.code)
+                                    if (text.isNotBlank()) {
+                                        val mColor = SanzarColors.forDictLang(mLang.code)
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Text(
+                                                text = mLang.short,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = mColor,
+                                                modifier = Modifier.width(34.dp)
+                                            )
+                                            Text(
+                                                text = text,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = palette.text,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
                                     }
                                 }
-                                if (entry.meaningEn.isNotEmpty()) {
-                                    Text("EN   ${entry.meaningEn}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                }
-                                if (entry.meaningBn.isNotEmpty()) {
-                                    Text("BN   ${entry.meaningBn}", style = MaterialTheme.typography.bodySmall, color = palette.text2)
-                                }
-                                if (entry.meaningZh.isNotEmpty()) {
-                                    Text("中文  ${entry.meaningZh}", style = MaterialTheme.typography.bodySmall, color = palette.text2)
-                                }
+
                                 if (entry.example.isNotEmpty()) {
                                     Row(
                                         modifier = Modifier
@@ -495,7 +541,7 @@ fun DictionaryScreen(
                     if (state.dictionaryHasMore) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                OutlinedButton(onClick = { onSearch(query, langFilter, hskFilter, posFilter, true) }) {
+                                OutlinedButton(onClick = { onSearch(query, langFilter, levelFilter, posFilter, true) }) {
                                     Text("Load more vocabulary")
                                 }
                             }
@@ -534,7 +580,7 @@ fun DictionaryScreen(
                                     cardFlipped = false
                                 }
                             ) {
-                                Text(if (flashcardMode) "List" else "Flashcards")
+                                Text(if (flashcardMode) "List" else s("flashcards"))
                             }
                         }
                     }
@@ -556,7 +602,7 @@ fun DictionaryScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    SanzarPill(text = if (cardFlipped) "Meaning" else langFullLabel(card["source_language"] ?: "en"))
+                                    SanzarPill(text = if (cardFlipped) "Meaning" else SanzarLanguages.fullLabel(card["source_language"] ?: "en"))
                                     Text(
                                         text = if (cardFlipped) card["meaning"].orEmpty() else card["word"].orEmpty(),
                                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
@@ -583,7 +629,7 @@ fun DictionaryScreen(
                                 Button(
                                     enabled = safeIdx < filteredSaved.lastIndex,
                                     onClick = { cardIndex = (safeIdx + 1).coerceAtMost(filteredSaved.lastIndex); cardFlipped = false }
-                                ) { Text("Next") }
+                                ) { Text(s("next")) }
                             }
                         }
                     } else {
@@ -637,7 +683,7 @@ fun DictionaryScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     SanzarPill(
-                                        text = "${langShortLabel(item["source_language"] ?: "en")} → ${langShortLabel(item["target_language"] ?: "bn")}"
+                                        text = "${SanzarLanguages.shortLabel(item["source_language"] ?: "en")} → ${SanzarLanguages.shortLabel(item["target_language"] ?: "bn")}"
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(item["source_text"].orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -653,4 +699,222 @@ fun DictionaryScreen(
             }
         }
     }
+
+    // Animated Writing / Stroke Studio Dialog (on-demand cached Hanzi data + Bangla/Latin trace pad)
+    practiceEntry?.let { entry ->
+        com.sanzar.app.ui.components.AnimatedStrokeStudioDialog(
+            entry = entry,
+            onSpeak = { speak(entry.word, entry.language, 0.85f) },
+            onDismiss = { practiceEntry = null }
+        )
+    }
+}
+
+@Composable
+private fun LanguageInsightsCard(
+    insights: LanguageInsights?,
+    loading: Boolean,
+    onPickWord: (String) -> Unit,
+    onSpeak: (String, String) -> Unit
+) {
+    val s = LocalStrings.current
+    val palette = LocalSanzarPalette.current
+    var selectedSegIdx by remember(insights?.text) { mutableStateOf<Int?>(null) }
+
+    SanzarCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(SanzarSpace.S4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                Text(s("languageInsights"), fontWeight = FontWeight.Bold)
+                if (loading) {
+                    Spacer(Modifier.width(4.dp))
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                }
+            }
+
+            if (insights != null) {
+                if (insights.segments.size >= 2) {
+                    Text("Word-by-Word Breakdown (tap a word)", style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        insights.segments.forEachIndexed { idx, seg ->
+                            FilterChip(
+                                selected = selectedSegIdx == idx,
+                                onClick = { selectedSegIdx = if (selectedSegIdx == idx) null else idx },
+                                label = { Text("${seg.word}${if (seg.pinyin.isNotBlank()) " · ${seg.pinyin}" else ""}") }
+                            )
+                        }
+                    }
+                    selectedSegIdx?.let { idx ->
+                        insights.segments.getOrNull(idx)?.let { seg ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(palette.surface2)
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${seg.word} (${seg.pinyin})", fontWeight = FontWeight.Bold)
+                                    if (seg.meaningEn.isNotBlank()) Text("EN: ${seg.meaningEn}", style = MaterialTheme.typography.bodySmall)
+                                    if (seg.meaningBn.isNotBlank()) Text("BN: ${seg.meaningBn}", style = MaterialTheme.typography.bodySmall, color = palette.text2)
+                                }
+                                IconButton(onClick = { onSpeak(seg.word, "zh-Hans") }) {
+                                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = palette.primary)
+                                }
+                                TextButton(onClick = { onPickWord(seg.word) }) { Text("Look up") }
+                            }
+                        }
+                    }
+                }
+
+                if (insights.grammarSummary.isNotBlank()) {
+                    Text(insights.grammarSummary, style = MaterialTheme.typography.bodySmall, color = palette.text2)
+                }
+                if (insights.grammarPoints.isNotEmpty()) {
+                    insights.grammarPoints.take(3).forEach { gp ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.surface2)
+                                .padding(10.dp)
+                        ) {
+                            Text(gp.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            Text(gp.explanation, style = MaterialTheme.typography.bodySmall, color = palette.text2)
+                        }
+                    }
+                }
+                if (insights.synonyms.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Synonyms:", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                        insights.synonyms.take(5).forEach { item ->
+                            AssistChip(onClick = { onPickWord(item.word) }, label = { Text(item.word) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WritingTraceDialog(
+    entry: DictionaryEntry,
+    onSpeak: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val s = LocalStrings.current
+    val palette = LocalSanzarPalette.current
+    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(s("writingPractice"), fontWeight = FontWeight.Bold)
+                    if (entry.phonetic.isNotBlank()) {
+                        Text(entry.phonetic, style = MaterialTheme.typography.bodySmall, color = palette.primary)
+                    }
+                }
+                IconButton(onClick = onSpeak) {
+                    Icon(Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = palette.primary)
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surface2)
+                        .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = entry.word,
+                        fontSize = if (entry.word.length <= 2) 110.sp else if (entry.word.length <= 5) 64.sp else 42.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.muted.copy(alpha = 0.22f),
+                        textAlign = TextAlign.Center
+                    )
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        currentStroke = listOf(offset)
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        currentStroke = currentStroke + change.position
+                                    },
+                                    onDragEnd = {
+                                        if (currentStroke.isNotEmpty()) {
+                                            strokes.add(currentStroke)
+                                            currentStroke = emptyList()
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        currentStroke = emptyList()
+                                    }
+                                )
+                            }
+                    ) {
+                        fun drawPoints(pts: List<Offset>) {
+                            if (pts.size < 2) return
+                            val path = Path().apply {
+                                moveTo(pts.first().x, pts.first().y)
+                                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+                            }
+                            drawPath(
+                                path = path,
+                                color = palette.primary,
+                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
+                        strokes.forEach(::drawPoints)
+                        drawPoints(currentStroke)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        enabled = strokes.isNotEmpty(),
+                        onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Undo") }
+                    OutlinedButton(
+                        enabled = strokes.isNotEmpty(),
+                        onClick = { strokes.clear() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Clear") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Done") }
+        }
+    )
 }
