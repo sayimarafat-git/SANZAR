@@ -94,6 +94,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
               </Link>
             </p>
           )}
+          <p className="mt-3 text-[11px] leading-relaxed">
+            By continuing, you agree to SANZAR&rsquo;s{' '}
+            <Link to="/terms-and-conditions" className="text-sanzar-primary font-semibold hover:underline">
+              Terms &amp; Conditions
+            </Link>{' '}
+            and{' '}
+            <Link to="/privacy-policy" className="text-sanzar-primary font-semibold hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </div>

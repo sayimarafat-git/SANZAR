@@ -115,8 +115,9 @@ export const Layout: React.FC = () => {
     { to: '/community', label: t('community'), icon: Users },
   ];
 
-  const hideTutorFab = ['/login', '/register', '/forgot-password'].includes(location.pathname);
-  const showFirstVisitOnboarding = !loading && !user && !firstOnbDismissed;
+  const isLegalRoute = ['/privacy-policy', '/privacy', '/terms-and-conditions', '/terms'].includes(location.pathname);
+  const hideTutorFab = ['/login', '/register', '/forgot-password'].includes(location.pathname) || isLegalRoute;
+  const showFirstVisitOnboarding = !loading && !user && !firstOnbDismissed && !isLegalRoute;
   const showPostLoginOnboarding =
     !!user &&
     profileLoaded &&
@@ -335,11 +336,20 @@ export const Layout: React.FC = () => {
             )}
           </nav>
 
-          <div className="pt-4 border-t border-sanzar-border text-xs text-sanzar-muted space-y-1 px-1.5">
+          <div className="pt-4 border-t border-sanzar-border text-xs text-sanzar-muted space-y-1.5 px-1.5">
             <p className="font-semibold text-sanzar-text2 truncate">
               {profile?.display_name || user?.email?.split('@')[0] || 'SANZAR'}
             </p>
             <p className="truncate">{t('tagline')}</p>
+            <div className="flex items-center gap-2.5 pt-1 text-[11px]">
+              <Link to="/privacy-policy" className="hover:text-sanzar-primary hover:underline">
+                Privacy
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/terms-and-conditions" className="hover:text-sanzar-primary hover:underline">
+                Terms
+              </Link>
+            </div>
           </div>
         </aside>
 
@@ -353,6 +363,12 @@ export const Layout: React.FC = () => {
         <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-sanzar-muted gap-2">
           <p>© 2026 SANZAR — {t('tagline')}</p>
           <div className="flex items-center gap-3">
+            <Link to="/privacy-policy" className="hover:text-sanzar-primary hover:underline">
+              Privacy Policy
+            </Link>
+            <Link to="/terms-and-conditions" className="hover:text-sanzar-primary hover:underline">
+              Terms &amp; Conditions
+            </Link>
             {isStaff && (
               <Link to="/admin" className="text-sanzar-primary font-semibold hover:underline">
                 {t('adminDashboard')}
