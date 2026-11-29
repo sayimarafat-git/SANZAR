@@ -3,6 +3,9 @@
  * Keeps dictionary_entries, saved_vocabulary, and translation_history strictly separate.
  */
 import { HttpError, audit, body, json, newId, now, requireRole, str } from './worker.js';
+import { extractMeaningsMap, normalizeApiLang, normalizeIncomingMeanings, toDbLang } from './languages.js';
+
+export { normalizeApiLang, toDbLang };
 
 /* ============================== normalization ============================== */
 const TONE_MAP = {
@@ -24,23 +27,6 @@ export function stripPinyinTones(input) {
     .trim();
 }
 
-/** Normalizes incoming language code to canonical API code: 'en' | 'bn' | 'zh-Hans' | 'id'. */
-export function normalizeApiLang(lang) {
-  const v = String(lang || '').trim().toLowerCase();
-  if (v === 'en' || v === 'english') return 'en';
-  if (v === 'bn' || v === 'bangla' || v === 'bengali') return 'bn';
-  if (v === 'zh' || v === 'zh-hans' || v === 'zh-cn' || v === 'chinese') return 'zh-Hans';
-  if (v === 'id' || v === 'indonesian' || v === 'bahasa' || v === 'bahasa indonesia') return 'id';
-  return null;
-}
-
-/** Maps canonical API code to DB storage code ('zh' | 'en' | 'bn' | 'id') to preserve compatibility. */
-export function toDbLang(lang) {
-  const norm = normalizeApiLang(lang);
-  if (!norm) return null;
-  return norm === 'zh-Hans' ? 'zh' : norm;
-}
-
 function safeParseArray(raw) {
   if (Array.isArray(raw)) return raw;
   if (typeof raw !== 'string' || !raw.trim()) return [];
@@ -56,6 +42,7 @@ export function shapeDictionaryRow(row) {
   return {
     ...row,
     language_code: row.language === 'zh' ? 'zh-Hans' : row.language,
+    meanings: extractMeaningsMap(row),
     synonyms: safeParseArray(row.synonyms_json),
     antonyms: safeParseArray(row.antonyms_json),
     collocations: safeParseArray(row.collocations_json),
@@ -209,12 +196,12 @@ export async function searchDictionary(env, url) {
   }
   if (q) {
     where.push(
-      `(lower(word) LIKE ? OR lower(phonetic) LIKE ? OR phonetic_plain LIKE ? OR replace(phonetic_plain, ' ', '') LIKE ? OR lower(meaning_en) LIKE ? OR lower(meaning_bn) LIKE ? OR lower(meaning_zh) LIKE ? OR lower(meaning_id) LIKE ?)`
+      `(lower(word) LIKE ? OR lower(phonetic) LIKE ? OR phonetic_plain LIKE ? OR replace(phonetic_plain, ' ', '') LIKE ? OR lower(meaning_en) LIKE ? OR lower(meaning_bn) LIKE ? OR lower(meaning_zh) LIKE ? OR lower(meaning_id) LIKE ? OR lower(meanings_json) LIKE ?)`
     );
     const like = `%${q}%`;
     const likePlain = `%${qPlain}%`;
     const likeCompact = `%${qCompact}%`;
-    args.push(like, like, likePlain, likeCompact, like, like, like, like);
+    args.push(like, like, likePlain, likeCompact, like, like, like, like, like);
   }
 
   const fetchLimit = limit + 1;
@@ -226,7 +213,7 @@ export async function searchDictionary(env, url) {
       WHEN phonetic_plain = ? OR replace(phonetic_plain, ' ', '') = ? THEN 1
       WHEN lower(word) LIKE ? THEN 2
       WHEN phonetic_plain LIKE ? OR replace(phonetic_plain, ' ', '') LIKE ? THEN 3
-      WHEN lower(meaning_en) LIKE ? OR lower(meaning_bn) LIKE ? OR lower(meaning_zh) LIKE ? OR lower(meaning_id) LIKE ? THEN 4
+      WHEN lower(meaning_en) LIKE ? OR lower(meaning_bn) LIKE ? OR lower(meaning_zh) LIKE ? OR lower(meaning_id) LIKE ? OR lower(meanings_json) LIKE ? THEN 4
       ELSE 5
     END, word ASC, id ASC LIMIT ? OFFSET ?`;
     orderArgs = [
@@ -236,6 +223,7 @@ export async function searchDictionary(env, url) {
       `${q}%`,
       `${qPlain}%`,
       `${qCompact}%`,
+      `%${q}%`,
       `%${q}%`,
       `%${q}%`,
       `%${q}%`,
@@ -250,7 +238,7 @@ export async function searchDictionary(env, url) {
 
   const rows = (
     await env.DB.prepare(
-      `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, example, example_translation, hsk_level, synonyms_json, antonyms_json, collocations_json, grammar_note, updated_at
+      `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, meanings_json, example, example_translation, hsk_level, synonyms_json, antonyms_json, collocations_json, grammar_note, updated_at
        FROM dictionary_entries WHERE ${where.join(' AND ')} ${orderSql}`
     )
       .bind(...args, ...orderArgs)
@@ -294,7 +282,7 @@ export async function getDictionaryEntryDetails(env, url) {
     const placeholders = hanziChars.map(() => '?').join(', ');
     const charRows = (
       await env.DB.prepare(
-        `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, hsk_level
+        `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, meanings_json, hsk_level
          FROM dictionary_entries
          WHERE status = 'published' AND language = 'zh' AND word IN (${placeholders})`
       )
@@ -307,7 +295,7 @@ export async function getDictionaryEntryDetails(env, url) {
     const likeArgs = hanziChars.map((ch) => `%${ch}%`);
     const relRows = (
       await env.DB.prepare(
-        `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, hsk_level
+        `SELECT id, language, word, phonetic, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, meanings_json, hsk_level
          FROM dictionary_entries
          WHERE status = 'published' AND language = 'zh' AND word != ? AND (${likeClauses})
          ORDER BY length(word) ASC, word ASC LIMIT 8`
@@ -843,6 +831,10 @@ export async function handleTranslate(env, input) {
       else if (targetLang === 'bn' && top.meaning_bn) directTranslated = top.meaning_bn;
       else if (targetLang === 'id' && top.meaning_id) directTranslated = top.meaning_id;
       else if (targetLang === 'zh-Hans' && top.meaning_zh) directTranslated = top.meaning_zh;
+      else {
+        const dbTarget = toDbLang(targetLang);
+        if (dbTarget && top.meanings?.[dbTarget]) directTranslated = top.meanings[dbTarget];
+      }
 
       // Reverse lookup in Chinese HSK entries when translating EN/BN/ID -> ZH and meaning_zh wasn't filled
       if (targetLang === 'zh-Hans' && !directTranslated) {
@@ -1270,10 +1262,13 @@ export async function adminBulkImportDictionary(env, ctx, input) {
     const phonetic = String(r.phonetic || '').trim().slice(0, 160);
     const phoneticPlain = stripPinyinTones(phonetic);
     const partOfSpeech = String(r.part_of_speech || '').trim().slice(0, 60);
-    const meaningEn = String(r.meaning_en || '').trim().slice(0, 500);
-    const meaningBn = String(r.meaning_bn || '').trim().slice(0, 500);
-    const meaningZh = String(r.meaning_zh || '').trim().slice(0, 500);
-    const meaningId = String(r.meaning_id || '').trim().slice(0, 500);
+    const {
+      meaning_en: meaningEn,
+      meaning_bn: meaningBn,
+      meaning_zh: meaningZh,
+      meaning_id: meaningId,
+      meanings_json: meaningsJson,
+    } = normalizeIncomingMeanings(r, { maxLen: 500 });
     const example = String(r.example || '').trim().slice(0, 500);
     const exampleTranslation = String(r.example_translation || '').trim().slice(0, 500);
     const hskLevel = String(r.hsk_level || '').trim().slice(0, 30);
@@ -1285,17 +1280,18 @@ export async function adminBulkImportDictionary(env, ctx, input) {
 
     await env.DB.prepare(
       `INSERT INTO dictionary_entries
-        (id, language, word, phonetic, phonetic_plain, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, example, example_translation, hsk_level, synonyms_json, antonyms_json, collocations_json, grammar_note, status, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, language, word, phonetic, phonetic_plain, part_of_speech, meaning_en, meaning_bn, meaning_zh, meaning_id, meanings_json, example, example_translation, hsk_level, synonyms_json, antonyms_json, collocations_json, grammar_note, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
         language=excluded.language, word=excluded.word, phonetic=excluded.phonetic, phonetic_plain=excluded.phonetic_plain,
         part_of_speech=excluded.part_of_speech, meaning_en=excluded.meaning_en, meaning_bn=excluded.meaning_bn,
-        meaning_zh=excluded.meaning_zh, meaning_id=excluded.meaning_id, example=excluded.example, example_translation=excluded.example_translation,
+        meaning_zh=excluded.meaning_zh, meaning_id=excluded.meaning_id, meanings_json=excluded.meanings_json,
+        example=excluded.example, example_translation=excluded.example_translation,
         hsk_level=excluded.hsk_level, synonyms_json=excluded.synonyms_json, antonyms_json=excluded.antonyms_json,
         collocations_json=excluded.collocations_json, grammar_note=excluded.grammar_note,
         status=excluded.status, updated_at=excluded.updated_at`
     )
-      .bind(id, dbLang, word, phonetic, phoneticPlain, partOfSpeech, meaningEn, meaningBn, meaningZh, meaningId, example, exampleTranslation, hskLevel, synonymsJson, antonymsJson, collocationsJson, grammarNote, status, ctx.user.uid, t, t)
+      .bind(id, dbLang, word, phonetic, phoneticPlain, partOfSpeech, meaningEn, meaningBn, meaningZh, meaningId, meaningsJson, example, exampleTranslation, hskLevel, synonymsJson, antonymsJson, collocationsJson, grammarNote, status, ctx.user.uid, t, t)
       .run();
     imported++;
   }

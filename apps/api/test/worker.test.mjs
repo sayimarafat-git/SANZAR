@@ -85,7 +85,7 @@ before(async () => {
     APP_ENV: 'test',
   };
   const migration = await migrate(env);
-  assert.deepEqual(migration.applied, ['0001_init', '0002_existing_profiles', '0003_sync_and_resources', '0004_learning_languages', '0005_admin_enhancements', '0006_book_thumbnails', '0007_dictionary', '0008_exam_targeting_and_timezone', '0009_dictionary_translator_sync', '0010_teacher_role', '0011_content_enhancements', '0012_dictionary_insights_columns', '0013_translation_cache_and_quota', '0014_grammar_cache_and_reports', '0015_chapter_lessons', '0016_audio_resources', '0017_doc_resources', '0018_indonesian_language']);
+  assert.deepEqual(migration.applied, ['0001_init', '0002_existing_profiles', '0003_sync_and_resources', '0004_learning_languages', '0005_admin_enhancements', '0006_book_thumbnails', '0007_dictionary', '0008_exam_targeting_and_timezone', '0009_dictionary_translator_sync', '0010_teacher_role', '0011_content_enhancements', '0012_dictionary_insights_columns', '0013_translation_cache_and_quota', '0014_grammar_cache_and_reports', '0015_chapter_lessons', '0016_audio_resources', '0017_doc_resources', '0018_indonesian_language', '0019_extensible_languages']);
   const preserved = await DB.prepare('SELECT uid, email, display_name, created_at FROM users WHERE uid = ?').bind('preserved-profile').first();
   assert.equal(preserved.uid, 'preserved-profile');
   assert.equal(preserved.email, 'preserved@example.test');
@@ -97,7 +97,7 @@ before(async () => {
 test('health reports completed schema migrations', async () => {
   const { response, data } = await call('GET', '/v1/health');
   assert.equal(response.status, 200);
-  assert.equal(data.schema, '18/18');
+  assert.equal(data.schema, '19/19');
 });
 
 test('catalog starts with platform levels and no imported course data', async () => {
@@ -471,6 +471,38 @@ test('onboarding, single notification read, community search, dictionary, and bo
   assert.equal(idDictSearch.data.entries[0].meaning_id, 'Sapaan pagi hari');
   const idDictDel = await call('DELETE', '/v1/admin/dictionary/id-selamat-pagi', { auth: ownerToken });
   assert.equal(idDictDel.response.status, 200);
+
+  // Extensible 5th+ language (Malay 'ms') in meanings map and entry language without schema changes
+  const msDictPut = await call('PUT', '/v1/admin/dictionary/ms-terima-kasih', {
+    auth: ownerToken,
+    body: {
+      language: 'ms',
+      word: 'terima kasih',
+      meaning_en: 'Thank you',
+      meanings: { ms: 'terima kasih', ar: 'شكرا' },
+      status: 'published',
+    },
+  });
+  assert.equal(msDictPut.response.status, 200);
+  const msSearch = await call('GET', '/v1/dictionary?q=terima&lang=ms', { auth: ownerToken });
+  assert.equal(msSearch.response.status, 200);
+  assert.equal(msSearch.data.entries.length, 1);
+  assert.equal(msSearch.data.entries[0].meanings.en, 'Thank you');
+  assert.equal(msSearch.data.entries[0].meanings.ms, 'terima kasih');
+  assert.equal(msSearch.data.entries[0].meanings.ar, 'شكرا');
+
+  // Search by 5th+ language meaning stored in meanings_json
+  const arMeaningSearch = await call('GET', '/v1/dictionary?q=' + encodeURIComponent('شكرا'), { auth: ownerToken });
+  assert.equal(arMeaningSearch.response.status, 200);
+  assert.equal(arMeaningSearch.data.entries.some((e) => e.id === 'ms-terima-kasih'), true);
+
+  // Reject invalid garbage language codes
+  const badLangPut = await call('PUT', '/v1/admin/dictionary/bad-lang-entry', {
+    auth: ownerToken,
+    body: { language: 'invalid-lang-999', word: 'test', status: 'published' },
+  });
+  assert.equal(badLangPut.response.status, 400);
+  await call('DELETE', '/v1/admin/dictionary/ms-terima-kasih', { auth: ownerToken });
 
   const targetedExam = await call('PUT', '/v1/admin/exams/zh-quiz-targeted', {
     auth: ownerToken,

@@ -101,6 +101,7 @@ export interface DictionaryEntry {
   meaning_bn: string;
   meaning_zh: string;
   meaning_id?: string;
+  meanings?: Record<string, string>;
   example: string;
   example_translation: string;
   hsk_level: string;

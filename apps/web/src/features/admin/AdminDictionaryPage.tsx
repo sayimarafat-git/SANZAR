@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, errorText } from '../../lib/api-client';
+import { DICTIONARY_LANGUAGES, getEntryMeaning } from '../../lib/languages';
 import { slugify, isId, type DictionaryEntry } from '../../lib/models';
 import { ErrorRetry, LoadingState, Modal, StatusPill, useToast } from '../../components/SanzarUI';
 
@@ -147,10 +148,11 @@ export const AdminDictionaryPage: React.FC = () => {
               )}
               {stats.byLang && (
                 <>
-                  <span className="sanzar-pill text-[11px]">ZH {(stats.byLang.zh || 0).toLocaleString()}</span>
-                  <span className="sanzar-pill text-[11px]">EN {(stats.byLang.en || 0).toLocaleString()}</span>
-                  <span className="sanzar-pill text-[11px]">BN {(stats.byLang.bn || 0).toLocaleString()}</span>
-                  <span className="sanzar-pill text-[11px]">ID {(stats.byLang.id || 0).toLocaleString()}</span>
+                  {DICTIONARY_LANGUAGES.map((l) => (
+                    <span key={l.code} className="sanzar-pill text-[11px]">
+                      {l.dbCode.toUpperCase()} {(stats.byLang[l.dbCode] || 0).toLocaleString()}
+                    </span>
+                  ))}
                 </>
               )}
             </div>
@@ -261,7 +263,7 @@ export const AdminDictionaryPage: React.FC = () => {
                   </td>
                   <td className="p-3 text-xs font-semibold uppercase">{e.language}</td>
                   <td className="p-3 text-xs text-sanzar-text2 max-w-xs truncate">
-                    {[e.meaning_en, e.meaning_bn, e.meaning_zh, e.meaning_id].filter(Boolean).join(' · ')}
+                    {DICTIONARY_LANGUAGES.map((l) => getEntryMeaning(e, l.code)).filter(Boolean).join(' · ')}
                   </td>
                   <td className="p-3 text-xs">{e.hsk_level || '—'}</td>
                   <td className="p-3"><StatusPill s={e.status || 'published'} /></td>
@@ -574,16 +576,19 @@ const TranslationCacheEditForm: React.FC<{ item: AdminTranslationCacheItem; onDo
 const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => void }> = ({ entry, onDone }) => {
   const toast = useToast();
   const isNew = !entry;
+  const [meanings, setMeanings] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const l of DICTIONARY_LANGUAGES) {
+      init[l.dbCode] = entry ? getEntryMeaning(entry, l.code) : '';
+    }
+    return init;
+  });
   const [f, setF] = useState({
     id: entry?.id ?? '',
-    language: (entry?.language ?? 'zh') as 'zh' | 'en' | 'bn' | 'id',
+    language: (entry?.language ?? 'zh') as DictionaryEntry['language'],
     word: entry?.word ?? '',
     phonetic: entry?.phonetic ?? '',
     part_of_speech: entry?.part_of_speech ?? '',
-    meaning_en: entry?.meaning_en ?? '',
-    meaning_bn: entry?.meaning_bn ?? '',
-    meaning_zh: entry?.meaning_zh ?? '',
-    meaning_id: entry?.meaning_id ?? '',
     example: entry?.example ?? '',
     example_translation: entry?.example_translation ?? '',
     hsk_level: entry?.hsk_level ?? '',
@@ -602,6 +607,10 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
     if (!isId(id)) return setErr('Invalid ID (use ASCII letters, digits, dash).');
     setErr(null);
     setBusy(true);
+    const cleanedMeanings: Record<string, string> = {};
+    for (const l of DICTIONARY_LANGUAGES) {
+      cleanedMeanings[l.dbCode] = (meanings[l.dbCode] || '').trim();
+    }
     try {
       await apiRequest(`/v1/admin/dictionary/${encodeURIComponent(id)}`, {
         method: 'PUT',
@@ -610,10 +619,11 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
           word: f.word.trim(),
           phonetic: f.phonetic.trim(),
           part_of_speech: f.part_of_speech.trim(),
-          meaning_en: f.meaning_en.trim(),
-          meaning_bn: f.meaning_bn.trim(),
-          meaning_zh: f.meaning_zh.trim(),
-          meaning_id: f.meaning_id.trim(),
+          meaning_en: cleanedMeanings.en || '',
+          meaning_bn: cleanedMeanings.bn || '',
+          meaning_zh: cleanedMeanings.zh || '',
+          meaning_id: cleanedMeanings.id || '',
+          meanings: cleanedMeanings,
           example: f.example.trim(),
           example_translation: f.example_translation.trim(),
           hsk_level: f.hsk_level.trim(),
@@ -637,11 +647,12 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
       <div className="grid sm:grid-cols-2 gap-3">
         <label className="space-y-1">
           <span>Language</span>
-          <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value as 'zh' | 'en' | 'bn' | 'id' })} className="sanzar-input text-sm">
-            <option value="zh">Chinese (简体中文)</option>
-            <option value="en">English</option>
-            <option value="bn">Bangla (বাংলা)</option>
-            <option value="id">Indonesian (Bahasa Indonesia)</option>
+          <select value={f.language} onChange={(e) => setF({ ...f, language: e.target.value as DictionaryEntry['language'] })} className="sanzar-input text-sm">
+            {DICTIONARY_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.dbCode}>
+                {l.label === l.nativeLabel ? l.label : `${l.label} (${l.nativeLabel})`}
+              </option>
+            ))}
           </select>
         </label>
         <label className="space-y-1">
@@ -669,22 +680,16 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
           </select>
         </label>
       </div>
-      <label className="block space-y-1">
-        <span>English meaning</span>
-        <input value={f.meaning_en} onChange={(e) => setF({ ...f, meaning_en: e.target.value })} className="sanzar-input text-sm" />
-      </label>
-      <label className="block space-y-1">
-        <span>Bengali meaning</span>
-        <input value={f.meaning_bn} onChange={(e) => setF({ ...f, meaning_bn: e.target.value })} className="sanzar-input text-sm" />
-      </label>
-      <label className="block space-y-1">
-        <span>Chinese meaning</span>
-        <input value={f.meaning_zh} onChange={(e) => setF({ ...f, meaning_zh: e.target.value })} className="sanzar-input text-sm" />
-      </label>
-      <label className="block space-y-1">
-        <span>Indonesian meaning</span>
-        <input value={f.meaning_id} onChange={(e) => setF({ ...f, meaning_id: e.target.value })} className="sanzar-input text-sm" />
-      </label>
+      {DICTIONARY_LANGUAGES.map((l) => (
+        <label key={l.code} className="block space-y-1">
+          <span>{l.label} meaning</span>
+          <input
+            value={meanings[l.dbCode] ?? ''}
+            onChange={(e) => setMeanings((prev) => ({ ...prev, [l.dbCode]: e.target.value }))}
+            className="sanzar-input text-sm"
+          />
+        </label>
+      ))}
       <label className="block space-y-1">
         <span>Example sentence</span>
         <input value={f.example} onChange={(e) => setF({ ...f, example: e.target.value })} className="sanzar-input text-sm" />
@@ -783,7 +788,9 @@ const BulkImportForm: React.FC<{ existingWords: Set<string>; onDone: () => void 
     parseErr = errorText(e);
   }
 
-  const validLangs = new Set(['en', 'bn', 'zh', 'zh-hans', 'zh-Hans', 'id']);
+  const validLangs = new Set(
+    DICTIONARY_LANGUAGES.flatMap((l) => [l.code, l.code.toLowerCase(), l.dbCode, l.dbCode.toLowerCase()])
+  );
   const preview = parsed.map((row, idx) => {
     const langOk = validLangs.has(String(row.language || '').trim());
     const wordOk = Boolean(String(row.word || '').trim());

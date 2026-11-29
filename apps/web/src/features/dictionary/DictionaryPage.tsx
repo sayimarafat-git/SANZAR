@@ -34,6 +34,14 @@ const HanziStrokeStudio = lazy(() => import('./HanziStrokeStudio'));
 import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
 import { API_BASE, apiRequest, errorText } from '../../lib/api-client';
+import {
+  DICTIONARY_LANGUAGES,
+  getDefaultTargetLang,
+  getDictionaryLanguage,
+  getEntryMeaning,
+  getVisibleMeaningLanguages,
+  isDictLangCode,
+} from '../../lib/languages';
 import type {
   DictLangCode,
   DictionaryEntry,
@@ -57,14 +65,13 @@ import {
   syncTranslationHistory,
 } from './dictionary-db';
 
-const TARGET_LANG_STORAGE_KEY = 'sanzar.dict.targetLang';
+const SELECTED_TARGET_LANG_STORAGE_KEY = 'sanzar.dict.selectedTargetLang';
 
-const LANG_OPTIONS: { code: DictLangCode; label: string; short: string }[] = [
-  { code: 'bn', label: 'বাংলা', short: 'BN' },
-  { code: 'en', label: 'English', short: 'EN' },
-  { code: 'zh-Hans', label: '简体中文', short: '中文' },
-  { code: 'id', label: 'Bahasa Indonesia', short: 'ID' },
-];
+const LANG_OPTIONS: { code: DictLangCode; label: string; short: string }[] = DICTIONARY_LANGUAGES.map((l) => ({
+  code: l.code,
+  label: l.nativeLabel,
+  short: l.short,
+}));
 
 const QUICK_SAMPLES: { text: string; hint: string; target: DictLangCode }[] = [
   { text: '你好', hint: '中文', target: 'bn' },
@@ -80,37 +87,19 @@ const ALL_LEVEL_OPTIONS = ['', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK
 const POS_OPTIONS = ['', 'noun', 'verb', 'adjective', 'adverb', 'phrase'];
 
 function langLabel(code: string): string {
-  if (code === 'zh' || code === 'zh-Hans') return '简体中文';
-  if (code === 'bn') return 'বাংলা';
-  if (code === 'id') return 'Bahasa Indonesia';
-  return 'English';
+  return getDictionaryLanguage(code)?.nativeLabel ?? 'English';
 }
 
 function langShort(code: string): string {
-  if (code === 'zh' || code === 'zh-Hans') return '中文';
-  if (code === 'bn') return 'BN';
-  if (code === 'id') return 'ID';
-  return 'EN';
+  return getDictionaryLanguage(code)?.short ?? 'EN';
 }
 
 function toCanonicalLang(code: string): DictLangCode {
-  if (code === 'zh' || code === 'zh-Hans') return 'zh-Hans';
-  if (code === 'bn') return 'bn';
-  if (code === 'id') return 'id';
-  return 'en';
+  return getDictionaryLanguage(code)?.code ?? 'en';
 }
 
 function langBadgeClass(code: string): string {
-  if (code === 'zh' || code === 'zh-Hans') {
-    return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
-  }
-  if (code === 'bn') {
-    return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25';
-  }
-  if (code === 'id') {
-    return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25';
-  }
-  return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25';
+  return getDictionaryLanguage(code)?.badgeClass ?? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25';
 }
 
 const PINYIN_SYLLABLES = new Set([
@@ -241,14 +230,7 @@ const TTS_AUDIO_CACHE_NAME = 'sanzar-tts-v1';
 
 function getPreferredDeviceVoice(langCode: DictLangCode | 'zh', rate: number): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const targetLang =
-    langCode === 'zh-Hans' || langCode === 'zh'
-      ? 'zh-CN'
-      : langCode === 'bn'
-        ? 'bn-BD'
-        : langCode === 'id'
-          ? 'id-ID'
-          : 'en-US';
+  const targetLang = getDictionaryLanguage(langCode)?.ttsLang ?? 'en-US';
   const langPrefix = targetLang.split('-')[0].toLowerCase();
   const voices = window.speechSynthesis.getVoices();
   const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
@@ -263,14 +245,7 @@ function getPreferredDeviceVoice(langCode: DictLangCode | 'zh', rate: number): S
 function browserSpeak(text: string, langCode: DictLangCode | 'zh', rate: number, voice?: SpeechSynthesisVoice | null) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) return;
   const synth = window.speechSynthesis;
-  const targetLang =
-    langCode === 'zh-Hans' || langCode === 'zh'
-      ? 'zh-CN'
-      : langCode === 'bn'
-        ? 'bn-BD'
-        : langCode === 'id'
-          ? 'id-ID'
-          : 'en-US';
+  const targetLang = getDictionaryLanguage(langCode)?.ttsLang ?? 'en-US';
   if (speakTimer !== null) {
     window.clearTimeout(speakTimer);
     speakTimer = null;
@@ -479,8 +454,8 @@ function buildAdhocEntry(target: string): DictionaryEntry {
 }
 
 export const DictionaryPage: React.FC = () => {
-  const { user } = useAuth();
-  const { t } = useSettings();
+  const { user, profile } = useAuth();
+  const { t, lang } = useSettings();
   const toast = useToast();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -502,15 +477,17 @@ export const DictionaryPage: React.FC = () => {
   // Unified search + inline translation state (initialized from URL ?q=...)
   const [query, setQuery] = useState(() => searchParams.get('q') || '');
   const [debouncedQuery, setDebouncedQuery] = useState(() => (searchParams.get('q') || '').trim());
-  const [targetLang, setTargetLang] = useState<DictLangCode>(() => {
+  const defaultTargetLang = useMemo(() => getDefaultTargetLang(lang, profile?.locale), [lang, profile?.locale]);
+  const [userSelectedTargetLang, setUserSelectedTargetLang] = useState<DictLangCode | null>(() => {
     try {
-      const saved = typeof window !== 'undefined' ? window.localStorage.getItem(TARGET_LANG_STORAGE_KEY) : null;
-      if (saved === 'bn' || saved === 'en' || saved === 'zh-Hans' || saved === 'id') return saved;
+      const saved =
+        typeof window !== 'undefined' ? window.localStorage.getItem(SELECTED_TARGET_LANG_STORAGE_KEY) : null;
+      return isDictLangCode(saved) ? saved : null;
     } catch {
-      // ignore storage errors
+      return null;
     }
-    return 'bn';
   });
+  const [targetLang, setTargetLang] = useState<DictLangCode>(() => userSelectedTargetLang ?? defaultTargetLang);
   const [translation, setTranslation] = useState<TranslationResult | null>(null);
   const [translating, setTranslating] = useState(false);
   const [showScrollHint, setShowScrollHint] = useState(false);
@@ -677,14 +654,22 @@ export const DictionaryPage: React.FC = () => {
   const detectedClientLang = detectedClient?.lang ?? null;
   const detectedIsPinyin = detectedClient?.isPinyin ?? false;
 
-  // Persist selected translator target language
-  useEffect(() => {
+  const selectUserTargetLang = useCallback((code: DictLangCode) => {
+    setUserSelectedTargetLang(code);
+    setTargetLang(code);
     try {
-      window.localStorage.setItem(TARGET_LANG_STORAGE_KEY, targetLang);
+      window.localStorage.setItem(SELECTED_TARGET_LANG_STORAGE_KEY, code);
     } catch {
       // ignore storage errors
     }
-  }, [targetLang]);
+  }, []);
+
+  // Sync targetLang with user's UI/profile locale when not explicitly overridden
+  useEffect(() => {
+    if (!userSelectedTargetLang) {
+      setTargetLang(defaultTargetLang);
+    }
+  }, [defaultTargetLang, userSelectedTargetLang]);
 
   // Auto-hide scroll hint on user scroll and clear timer on unmount
   useEffect(() => {
@@ -724,7 +709,13 @@ export const DictionaryPage: React.FC = () => {
   useEffect(() => {
     if (!detectedClientLang) return;
     if (detectedClientLang === targetLang) {
-      setTargetLang(detectedClientLang === 'en' ? 'bn' : 'en');
+      const fallback =
+        defaultTargetLang !== detectedClientLang
+          ? defaultTargetLang
+          : detectedClientLang === 'en'
+            ? 'zh-Hans'
+            : 'en';
+      setTargetLang(fallback);
     }
   }, [detectedClientLang]);
 
@@ -879,12 +870,29 @@ export const DictionaryPage: React.FC = () => {
       return;
     }
     const nowMs = Date.now();
-    const meaning = [entry.meaning_en, entry.meaning_bn, entry.meaning_zh, entry.meaning_id].filter(Boolean).join(' · ');
+    const visibleLangs = getVisibleMeaningLanguages({
+      entry,
+      uiLang: lang,
+      profileLocale: profile?.locale,
+      userSelectedTargetLang,
+      langFilter,
+      searchQuery: debouncedQuery,
+    });
+    const meaning = visibleLangs
+      .map((l) => getEntryMeaning(entry, l.code))
+      .filter(Boolean)
+      .join(' · ');
+    const canonicalSource = toCanonicalLang(entry.language);
     const newItem: SavedVocabularyItem = {
       id: `sv_${entry.id}`,
       dictionary_entry_id: entry.id,
-      source_language: toCanonicalLang(entry.language),
-      target_language: entry.language === 'en' ? 'bn' : 'en',
+      source_language: canonicalSource,
+      target_language:
+        canonicalSource === targetLang
+          ? canonicalSource === 'en'
+            ? 'zh-Hans'
+            : 'en'
+          : targetLang,
       word: entry.word,
       phonetic: entry.phonetic,
       meaning,
@@ -1302,7 +1310,7 @@ export const DictionaryPage: React.FC = () => {
                       key={l.code}
                       type="button"
                       onClick={() => {
-                        setTargetLang(l.code);
+                        selectUserTargetLang(l.code);
                         if (query.trim()) void handleTranslate(query, l.code);
                       }}
                       title={`Translate to ${l.label}`}
@@ -1524,7 +1532,7 @@ export const DictionaryPage: React.FC = () => {
                             type="button"
                             disabled={translating}
                             onClick={() => {
-                              setTargetLang(l.code);
+                              selectUserTargetLang(l.code);
                               void handleTranslate(query, l.code);
                             }}
                             className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sanzar-surface2 hover:bg-sanzar-primarySoft hover:text-sanzar-primary border border-sanzar-border transition inline-flex items-center gap-1"
@@ -1657,12 +1665,9 @@ export const DictionaryPage: React.FC = () => {
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { k: 'all', label: t('allWords') },
-                      { k: 'zh-Hans', label: '简体中文' },
-                      { k: 'en', label: 'English' },
-                      { k: 'bn', label: 'বাংলা' },
-                      { k: 'id', label: 'Bahasa Indonesia' },
-                    ] as const
+                      { k: 'all' as const, label: t('allWords') },
+                      ...DICTIONARY_LANGUAGES.map((l) => ({ k: l.code, label: l.nativeLabel })),
+                    ]
                   ).map((tab) => (
                     <button
                       key={tab.k}
@@ -1681,18 +1686,18 @@ export const DictionaryPage: React.FC = () => {
               </div>
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-sanzar-muted">
-                  {langFilter === 'en' || langFilter === 'bn' || langFilter === 'id'
-                    ? 'CEFR Level'
-                    : langFilter === 'zh-Hans'
-                      ? 'HSK Level'
-                      : 'Level (HSK / CEFR)'}
+                  {langFilter === 'zh-Hans'
+                    ? 'HSK Level'
+                    : langFilter === 'all'
+                      ? 'Level (HSK / CEFR)'
+                      : 'CEFR Level'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {(langFilter === 'en' || langFilter === 'bn' || langFilter === 'id'
-                    ? CEFR_OPTIONS
-                    : langFilter === 'zh-Hans'
-                      ? HSK_OPTIONS
-                      : ALL_LEVEL_OPTIONS
+                  {(langFilter === 'zh-Hans'
+                    ? HSK_OPTIONS
+                    : langFilter === 'all'
+                      ? ALL_LEVEL_OPTIONS
+                      : CEFR_OPTIONS
                   ).map((h) => (
                     <button
                       key={h || 'all'}
@@ -1856,48 +1861,34 @@ export const DictionaryPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Aligned Trilingual Meanings */}
+                        {/* Visible Meanings (CN + EN always; other languages strictly on native/target/filter/search match) */}
                         <div className="space-y-1.5 text-sm">
-                          {entry.meaning_en && (
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="w-8 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                                EN
-                              </span>
-                              <p className="text-sanzar-text font-medium leading-snug">
-                                {highlightMatch(entry.meaning_en, debouncedQuery)}
-                              </p>
-                            </div>
-                          )}
-                          {entry.meaning_bn && (
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="w-8 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                                BN
-                              </span>
-                              <p className="text-sanzar-text2 leading-snug">
-                                {highlightMatch(entry.meaning_bn, debouncedQuery)}
-                              </p>
-                            </div>
-                          )}
-                          {entry.meaning_zh && (
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="w-8 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                                中文
-                              </span>
-                              <p className="text-sanzar-text2 leading-snug">
-                                {highlightMatch(entry.meaning_zh, debouncedQuery)}
-                              </p>
-                            </div>
-                          )}
-                          {entry.meaning_id && (
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="w-8 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                                ID
-                              </span>
-                              <p className="text-sanzar-text2 leading-snug">
-                                {highlightMatch(entry.meaning_id, debouncedQuery)}
-                              </p>
-                            </div>
-                          )}
+                          {getVisibleMeaningLanguages({
+                            entry,
+                            uiLang: lang,
+                            profileLocale: profile?.locale,
+                            userSelectedTargetLang,
+                            langFilter,
+                            searchQuery: debouncedQuery,
+                          }).map((mLang, idx) => {
+                            const meaningText = getEntryMeaning(entry, mLang.code);
+                            return (
+                              <div key={mLang.code} className="flex items-baseline gap-2.5">
+                                <span
+                                  className={`w-8 shrink-0 text-[10px] font-extrabold uppercase tracking-wider ${mLang.meaningTextClass}`}
+                                >
+                                  {mLang.short}
+                                </span>
+                                <p
+                                  className={`${
+                                    idx === 0 ? 'text-sanzar-text font-medium' : 'text-sanzar-text2'
+                                  } leading-snug`}
+                                >
+                                  {highlightMatch(meaningText, debouncedQuery)}
+                                </p>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -2289,39 +2280,39 @@ export const DictionaryPage: React.FC = () => {
             </div>
 
             {/* Multilingual Meaning Cards */}
-            {(detailEntry.meaning_en || detailEntry.meaning_bn || detailEntry.meaning_zh || detailEntry.meaning_id) && (
-              <div className="space-y-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-sanzar-muted">
-                  Meanings {detailEntry.part_of_speech ? `· ${detailEntry.part_of_speech}` : ''}
-                </p>
-                <div className="grid gap-2">
-                  {detailEntry.meaning_en && (
-                    <div className="p-3.5 rounded-xl bg-sanzar-surface2/70 border border-sanzar-border flex items-baseline gap-3">
-                      <span className="text-xs font-extrabold text-sky-600 dark:text-sky-400 w-10 shrink-0">EN</span>
-                      <span className="text-sm font-medium text-sanzar-text">{detailEntry.meaning_en}</span>
-                    </div>
-                  )}
-                  {detailEntry.meaning_bn && (
-                    <div className="p-3.5 rounded-xl bg-sanzar-surface2/70 border border-sanzar-border flex items-baseline gap-3">
-                      <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 w-10 shrink-0">BN</span>
-                      <span className="text-sm font-medium text-sanzar-text">{detailEntry.meaning_bn}</span>
-                    </div>
-                  )}
-                  {detailEntry.meaning_zh && (
-                    <div className="p-3.5 rounded-xl bg-sanzar-surface2/70 border border-sanzar-border flex items-baseline gap-3">
-                      <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 w-10 shrink-0">中文</span>
-                      <span className="text-sm font-medium text-sanzar-text">{detailEntry.meaning_zh}</span>
-                    </div>
-                  )}
-                  {detailEntry.meaning_id && (
-                    <div className="p-3.5 rounded-xl bg-sanzar-surface2/70 border border-sanzar-border flex items-baseline gap-3">
-                      <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 w-10 shrink-0">ID</span>
-                      <span className="text-sm font-medium text-sanzar-text">{detailEntry.meaning_id}</span>
-                    </div>
-                  )}
+            {(() => {
+              const visibleModalLangs = getVisibleMeaningLanguages({
+                entry: detailEntry,
+                uiLang: lang,
+                profileLocale: profile?.locale,
+                userSelectedTargetLang,
+                langFilter,
+                searchQuery: debouncedQuery,
+              });
+              if (visibleModalLangs.length === 0) return null;
+              return (
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-sanzar-muted">
+                    Meanings {detailEntry.part_of_speech ? `· ${detailEntry.part_of_speech}` : ''}
+                  </p>
+                  <div className="grid gap-2">
+                    {visibleModalLangs.map((mLang) => (
+                      <div
+                        key={mLang.code}
+                        className="p-3.5 rounded-xl bg-sanzar-surface2/70 border border-sanzar-border flex items-baseline gap-3"
+                      >
+                        <span className={`text-xs font-extrabold w-10 shrink-0 ${mLang.meaningTextClass}`}>
+                          {mLang.short}
+                        </span>
+                        <span className="text-sm font-medium text-sanzar-text">
+                          {getEntryMeaning(detailEntry, mLang.code)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Example Sentence with Audio & Clickable Segmented Chinese Words */}
             {detailEntry.example && (
