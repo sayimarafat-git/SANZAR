@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Play, Square } from 'lucide-react';
+import { Pencil, Play, Square, X } from 'lucide-react';
 import { useFocusTimer } from '../lib/focus-timer-context';
 import { useSettings } from '../lib/settings-context';
 import { mmss } from './SanzarUI';
@@ -122,9 +122,25 @@ export const AnalogFocusTimer: React.FC = () => {
 
         {/* Mobile header beside dial */}
         <div className="sm:hidden flex-1 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <span className="font-bold text-xs truncate">{t('focus')}</span>
-            {running && <span className="w-1.5 h-1.5 rounded-full bg-sanzar-primary animate-pulse shrink-0" />}
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="font-bold text-xs truncate">{t('focus')}</span>
+              {running && <span className="w-1.5 h-1.5 rounded-full bg-sanzar-primary animate-pulse shrink-0" />}
+            </div>
+            {!running && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomVal(String(durationMins));
+                  setCustomOpen((v) => !v);
+                }}
+                aria-expanded={customOpen}
+                aria-label="Edit focus duration"
+                className="p-1 rounded-md border border-sanzar-border text-sanzar-muted hover:text-sanzar-primary hover:border-sanzar-primary/50 transition shrink-0"
+              >
+                {customOpen ? <X className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
+              </button>
+            )}
           </div>
           <p className="text-sm font-extrabold tracking-tight text-sanzar-primary tabular-nums">
             {mmss(remainingSec)}
@@ -144,80 +160,82 @@ export const AnalogFocusTimer: React.FC = () => {
               </span>
             )}
           </div>
-          <span className="text-lg font-extrabold tracking-tight text-sanzar-primary tabular-nums shrink-0">
-            {mmss(remainingSec)}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-lg font-extrabold tracking-tight text-sanzar-primary tabular-nums">
+              {mmss(remainingSec)}
+            </span>
+            {!running && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomVal(String(durationMins));
+                  setCustomOpen((v) => !v);
+                }}
+                aria-expanded={customOpen}
+                aria-label="Edit focus duration"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-sanzar-border text-[10px] font-semibold text-sanzar-muted hover:text-sanzar-primary hover:border-sanzar-primary/50 transition"
+              >
+                {customOpen ? <X className="w-2.5 h-2.5" /> : <Pencil className="w-2.5 h-2.5" />}
+                <span>Edit</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
-          {!running ? (
-            <div className="flex items-center flex-wrap gap-1">
-              {PRESETS.map((m) => (
+        <div className="flex flex-col gap-2">
+          {!running && customOpen && (
+            <div className="pt-1.5 border-t border-sanzar-border/70 flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center flex-wrap gap-1">
+                {PRESETS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setDurationMins(m);
+                      setCustomVal(String(m));
+                      setCustomOpen(false);
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold border transition leading-tight ${
+                      durationMins === m
+                        ? 'bg-sanzar-primary text-sanzar-onPrimary border-sanzar-primary'
+                        : 'border-sanzar-border text-sanzar-text2 hover:border-sanzar-primary/50'
+                    }`}
+                  >
+                    {m}m
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyCustom();
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={customVal}
+                  onChange={(e) => setCustomVal(e.target.value)}
+                  aria-label="Custom minutes"
+                  className="w-14 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold bg-sanzar-surface2 border border-sanzar-border focus:border-sanzar-primary text-sanzar-text outline-none"
+                />
                 <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setDurationMins(m);
-                    setCustomOpen(false);
-                  }}
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold border transition leading-tight ${
-                    durationMins === m && !customOpen
-                      ? 'bg-sanzar-primarySoft text-sanzar-primary border-sanzar-primary/40'
-                      : 'border-sanzar-border text-sanzar-muted hover:text-sanzar-text'
-                  }`}
+                  type="submit"
+                  className="px-2 py-0.5 rounded-md bg-sanzar-primarySoft text-sanzar-primary hover:bg-sanzar-primary hover:text-sanzar-onPrimary text-[10px] sm:text-[11px] font-bold transition"
                 >
-                  {m}m
+                  {t('apply')}
                 </button>
-              ))}
-              {customOpen ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    applyCustom();
-                  }}
-                  className="inline-flex items-center gap-1"
-                >
-                  <input
-                    type="number"
-                    min={1}
-                    max={180}
-                    value={customVal}
-                    onChange={(e) => setCustomVal(e.target.value)}
-                    onBlur={applyCustom}
-                    aria-label="Custom minutes"
-                    autoFocus
-                    className="w-12 px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold bg-sanzar-surface2 border border-sanzar-primary text-sanzar-text outline-none"
-                  />
-                  <span className="text-[10px] text-sanzar-muted">m</span>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomVal(String(durationMins));
-                    setCustomOpen(true);
-                  }}
-                  title="Set custom minutes"
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold border transition leading-tight inline-flex items-center gap-1 ${
-                    !PRESETS.includes(durationMins)
-                      ? 'bg-sanzar-primarySoft text-sanzar-primary border-sanzar-primary/40'
-                      : 'border-sanzar-border text-sanzar-muted hover:text-sanzar-text'
-                  }`}
-                >
-                  <Pencil className="w-2.5 h-2.5 shrink-0" />
-                  <span>{!PRESETS.includes(durationMins) ? `Custom (${durationMins}m)` : 'Custom'}</span>
-                </button>
-              )}
+              </form>
             </div>
-          ) : (
-            <span className="hidden sm:inline text-xs text-sanzar-text2 truncate">{t('focus')}</span>
           )}
 
           {running ? (
             <button
               type="button"
               onClick={stop}
-              className="w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-xl border border-sanzar-border bg-sanzar-surface2 hover:bg-sanzar-surface text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0 whitespace-nowrap"
+              className="w-full justify-center px-2.5 sm:px-3 py-1.5 rounded-xl border border-sanzar-border bg-sanzar-surface2 hover:bg-sanzar-surface text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0 whitespace-nowrap"
             >
               <Square className="w-3 h-3 fill-current" />
               {t('focusStop')}
@@ -226,7 +244,7 @@ export const AnalogFocusTimer: React.FC = () => {
             <button
               type="button"
               onClick={() => start()}
-              className="w-full sm:w-auto justify-center px-2.5 sm:px-3 py-1.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:opacity-95 transition shrink-0 whitespace-nowrap"
+              className="w-full justify-center px-2.5 sm:px-3 py-1.5 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:opacity-95 transition shrink-0 whitespace-nowrap"
             >
               <Play className="w-3 h-3 fill-current" />
               {t('focusStart', { n: durationMins })}
