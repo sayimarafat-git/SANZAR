@@ -1,7 +1,6 @@
 /**
  * SANZAR Timed Recall & Spaced Review Engine
- * Adapted from hsk4unlock rules with >40% correction pass threshold:
- * - 10s initial reveal -> 5s after 1st mistake -> 3s after later mistakes
+ * - 10s initial reveal -> 5s on retry
  * - Daily new-word cap of 25 (+5 extension batches)
  * - Daily + 3-day + 7-day cumulative review queues
  * - Bidirectional review testing (Word -> Meaning / Meaning -> Word)
@@ -9,8 +8,8 @@
  */
 
 export const REVEAL_INITIAL_SEC = 10;
-export const REVEAL_FIRST_MISS_SEC = 5;
-export const REVEAL_REPEAT_MISS_SEC = 3;
+export const REVEAL_RETRY_SEC = 5;
+export const REVEAL_FIRST_MISS_SEC = REVEAL_RETRY_SEC;
 export const DAILY_NEW_CAP = 25;
 export const DAILY_EXTENSION_BATCH = 5;
 export const CORRECTION_MISS_THRESHOLD = 0.4;
@@ -104,9 +103,7 @@ export function saveRecallState(state: RecallPersistedState): void {
 }
 
 export function revealSecondsForMistakes(mistakes: number): number {
-  if (mistakes <= 0) return REVEAL_INITIAL_SEC;
-  if (mistakes === 1) return REVEAL_FIRST_MISS_SEC;
-  return REVEAL_REPEAT_MISS_SEC;
+  return mistakes <= 0 ? REVEAL_INITIAL_SEC : REVEAL_RETRY_SEC;
 }
 
 function normalizeLatin(text: string): string {

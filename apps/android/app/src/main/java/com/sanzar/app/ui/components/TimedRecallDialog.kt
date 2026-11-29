@@ -152,7 +152,7 @@ fun TimedRecallDialog(
             val nextMistakes = mistakesOnCard + 1
             val reReveal = RecallEngine.revealSecondsForMistakes(nextMistakes)
             mistakesOnCard = nextMistakes
-            feedback = "Not quite — study again for ${reReveal}s (mistake #$nextMistakes)."
+            feedback = "Not quite — review for ${reReveal}s"
             revealSecLeft = reReveal
             phase = RecallPhase.REVEAL
             return
@@ -170,19 +170,10 @@ fun TimedRecallDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Timed Recall & Spaced Review", fontWeight = FontWeight.Bold) },
+        title = { Text("Timed Recall", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SanzarPill(text = "Today: $learnedToday / $dailyAllowance")
-                    Text("10s → 5s → 3s · >40% retry", style = MaterialTheme.typography.labelSmall, color = palette.muted)
-                }
-
-                if (bannerNote != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (bannerNote != null && phase != RecallPhase.DONE) {
                     Text(
                         text = bannerNote!!,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -192,8 +183,16 @@ fun TimedRecallDialog(
 
                 when (phase) {
                     RecallPhase.IDLE -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SanzarPill(text = "Today $learnedToday / $dailyAllowance")
+                            Text("10s · 5s retry", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                        }
                         Text(
-                            text = "Study each word for 10s, then type from memory. Mistakes re-reveal for 5s then 3s. Reviews trigger a correction loop if >40% are missed.",
+                            text = "Study each card for 10s, then recall it from memory. Missed cards repeat for 5s.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.text2
                         )
@@ -203,7 +202,7 @@ fun TimedRecallDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(SanzarRadius.SM.dp)
                         ) {
-                            Text("Learn New Words (${unlearnedCards.size})", fontWeight = FontWeight.Bold)
+                            Text("Learn New (${unlearnedCards.size})", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { startReviewSession() },
@@ -212,8 +211,8 @@ fun TimedRecallDialog(
                             shape = RoundedCornerShape(SanzarRadius.SM.dp)
                         ) {
                             Text(
-                                if (due.queue.isNotEmpty()) "Start Due Review (${due.queue.size} · ${due.reason})"
-                                else "Practice Review (${cards.size})"
+                                if (due.queue.isNotEmpty()) "Due Review (${due.queue.size})"
+                                else "Practice (${cards.size})"
                             )
                         }
                     }
@@ -221,53 +220,71 @@ fun TimedRecallDialog(
                     RecallPhase.REVEAL -> {
                         val card = currentCard
                         if (card != null) {
+                            val isShortWord = card.word.trim().length <= 18 && !card.word.contains("?")
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Memorize for ${revealSecLeft}s",
+                                    text = "${revealSecLeft}s",
                                     color = palette.primary,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelLarge
                                 )
-                                if (mode == RecallMode.REVIEW && batch != null) {
-                                    Text(
-                                        text = "${if (batch!!.correctionPass) "Correction · " else ""}${batch!!.queue.size} left",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.muted
-                                    )
-                                }
+                                Text(
+                                    text = if (mode == RecallMode.REVIEW && batch != null) {
+                                        "${if (batch!!.correctionPass) "Correction · " else ""}${batch!!.queue.size} left"
+                                    } else {
+                                        "Today $learnedToday / $dailyAllowance"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.muted
+                                )
                             }
                             if (feedback != null) {
                                 Text(feedback!!, color = SanzarColors.Danger, style = MaterialTheme.typography.bodySmall)
                             }
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(SanzarRadius.MD.dp))
                                     .background(palette.surface2)
-                                    .padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(16.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = card.word,
-                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                                        textAlign = TextAlign.Center
-                                    )
-                                    if (onSpeak != null) {
-                                        IconButton(onClick = { onSpeak(card.word, card.lang) }) {
-                                            Icon(Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = palette.primary)
-                                        }
+                                if (onSpeak != null) {
+                                    IconButton(
+                                        onClick = { onSpeak(card.word, card.lang) },
+                                        modifier = Modifier.align(Alignment.TopEnd).size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = palette.primary, modifier = Modifier.size(18.dp))
                                     }
                                 }
-                                if (card.phonetic.isNotBlank()) {
-                                    Text(card.phonetic, color = palette.primary, fontWeight = FontWeight.SemiBold)
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = if (isShortWord) Alignment.CenterHorizontally else Alignment.Start,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = card.word,
+                                        style = if (isShortWord) {
+                                            MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                                        } else {
+                                            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                        },
+                                        textAlign = if (isShortWord) TextAlign.Center else TextAlign.Start,
+                                        modifier = if (!isShortWord && onSpeak != null) Modifier.padding(end = 36.dp) else Modifier
+                                    )
+                                    if (card.phonetic.isNotBlank()) {
+                                        Text(card.phonetic, color = palette.primary, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
+                                    Text(
+                                        text = card.meaning,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = if (isShortWord && card.meaning.length <= 48) TextAlign.Center else TextAlign.Start
+                                    )
                                 }
-                                Text(card.meaning, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -283,7 +300,7 @@ fun TimedRecallDialog(
                                 Button(
                                     onClick = { phase = RecallPhase.ANSWER },
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Ready") }
+                                ) { Text("I'm Ready") }
                             }
                         }
                     }

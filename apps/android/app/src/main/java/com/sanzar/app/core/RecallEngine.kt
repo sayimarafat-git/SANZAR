@@ -8,7 +8,7 @@ import kotlin.random.Random
 
 /**
  * SANZAR Timed Recall & Spaced Review Engine (Android native parity with web recall-engine.ts).
- * - 10s initial reveal -> 5s after 1st mistake -> 3s after later mistakes
+ * - 10s initial reveal -> 5s on retry
  * - Daily new-word cap of 25 (+5 extension batches)
  * - Daily + 3-day + 7-day cumulative review queues
  * - Bidirectional review testing (Word -> Meaning / Meaning -> Word)
@@ -16,8 +16,7 @@ import kotlin.random.Random
  */
 object RecallConfig {
     const val REVEAL_INITIAL_SEC = 10
-    const val REVEAL_FIRST_MISS_SEC = 5
-    const val REVEAL_REPEAT_MISS_SEC = 3
+    const val REVEAL_RETRY_SEC = 5
     const val DAILY_NEW_CAP = 25
     const val DAILY_EXTENSION_BATCH = 5
     const val CORRECTION_MISS_THRESHOLD = 0.40
@@ -134,11 +133,8 @@ object RecallEngine {
             .apply()
     }
 
-    fun revealSecondsForMistakes(mistakes: Int): Int = when {
-        mistakes <= 0 -> RecallConfig.REVEAL_INITIAL_SEC
-        mistakes == 1 -> RecallConfig.REVEAL_FIRST_MISS_SEC
-        else -> RecallConfig.REVEAL_REPEAT_MISS_SEC
-    }
+    fun revealSecondsForMistakes(mistakes: Int): Int =
+        if (mistakes <= 0) RecallConfig.REVEAL_INITIAL_SEC else RecallConfig.REVEAL_RETRY_SEC
 
     private fun normalizeLatin(text: String): String =
         text.trim().lowercase().replace(Regex("\\s+"), " ")
