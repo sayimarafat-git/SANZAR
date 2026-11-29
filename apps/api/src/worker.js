@@ -18,6 +18,7 @@ import { MIGRATIONS } from './schema.js';
 import { routeFeatures, serveCommunityMedia } from './features.js';
 import { routeAdmin } from './admin.js';
 import { searchDictionary, getDictionaryEntryDetails, handleDictionaryTts, routeDictionaryPublic, routeDictionaryAuth } from './dictionary.js';
+import { SUPPORTED_UI_LOCALES } from './languages.js';
 
 const ROLE_RANK = { student: 0, moderator: 1, teacher: 2, content_admin: 3, admin: 4, super_admin: 5 };
 const DEFAULT_LOGTO_ISSUER = '';
@@ -210,7 +211,7 @@ export async function migrate(env) {
 const PROFILE_FIELDS = ['uid', 'email', 'email_verified', 'display_name', 'photo_url', 'level_id', 'grp', 'institution', 'locale', 'role', 'blocked', 'profile_visibility', 'created_at'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const LEVELS = new Set(['zh', 'en']);
-const LOCALES = new Set(['bn', 'en', 'zh', 'id']);
+const LOCALES = SUPPORTED_UI_LOCALES;
 
 function parseSettings(raw) {
   if (typeof raw !== 'string' || !raw) return {};

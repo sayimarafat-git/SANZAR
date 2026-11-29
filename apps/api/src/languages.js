@@ -12,7 +12,7 @@ export const CORE_MEANING_COLS = {
   id: 'meaning_id',
 };
 
-export const SUPPORTED_UI_LOCALES = new Set(['en', 'zh', 'bn', 'id']);
+export const SUPPORTED_UI_LOCALES = new Set(['en', 'zh', 'bn', 'id', 'ur']);
 
 export const KNOWN_LANG_CODES = new Set([
   'en', 'bn', 'zh', 'id',
@@ -35,6 +35,7 @@ export function normalizeApiLang(raw) {
   if (v === 'bn' || v === 'bangla' || v === 'bengali') return 'bn';
   if (v === 'zh' || v === 'zh-hans' || v === 'zh-cn' || v === 'chinese') return 'zh-Hans';
   if (v === 'id' || v === 'indonesian' || v === 'bahasa' || v === 'bahasa indonesia') return 'id';
+  if (v === 'ur' || v === 'urdu' || v === 'اردو') return 'ur';
   if (/^[a-z]{2,3}$/.test(v) && KNOWN_LANG_CODES.has(v)) return v;
   return null;
 }

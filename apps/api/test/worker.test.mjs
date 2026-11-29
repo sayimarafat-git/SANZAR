@@ -649,3 +649,52 @@ test('polyphone pinyin disambiguation and expanded ZH/BN grammar rules', async (
   assert.equal(sym.data.translatedText, '??? @#$ 123!');
   assert.equal(sym.data.provider, 'identity');
 });
+
+test('Urdu (ur) locale, dictionary CRUD/search, script detection, and grammar insights', async () => {
+  const urLocale = await call('PATCH', '/v1/me', {
+    auth: ownerToken,
+    body: { locale: 'ur' },
+  });
+  assert.equal(urLocale.response.status, 200);
+  assert.equal(urLocale.data.user.locale, 'ur');
+
+  const urDictPut = await call('PUT', '/v1/admin/dictionary/ur-shukriya', {
+    auth: ownerToken,
+    body: {
+      language: 'ur',
+      word: 'شکریہ',
+      phonetic: 'shukriya',
+      part_of_speech: 'expression',
+      meaning_en: 'Thank you',
+      meanings: { ur: 'شکریہ' },
+      status: 'published',
+    },
+  });
+  assert.equal(urDictPut.response.status, 200);
+
+  const urSearch = await call('GET', '/v1/dictionary?lang=ur', { auth: ownerToken });
+  assert.equal(urSearch.response.status, 200);
+  assert.equal(urSearch.data.entries.length, 1);
+  assert.equal(urSearch.data.entries[0].language, 'ur');
+  assert.equal(urSearch.data.entries[0].word, 'شکریہ');
+  assert.equal(urSearch.data.entries[0].meanings.ur, 'شکریہ');
+
+  const detected = await call('POST', '/v1/translation/detect', {
+    auth: ownerToken,
+    body: { text: 'شکریہ' },
+  });
+  assert.equal(detected.response.status, 200);
+  assert.equal(detected.data.language, 'ur');
+
+  const insights = await call('POST', '/v1/dictionary/insights', {
+    auth: ownerToken,
+    body: { text: 'علی نے میز پر کتاب رکھی ہے', language: 'urdu' },
+  });
+  assert.equal(insights.response.status, 200);
+  assert.equal(insights.data.language, 'ur');
+  assert.ok(insights.data.grammar.points.some((p) => p.title.includes('نے')));
+  assert.ok(insights.data.grammar.points.some((p) => p.title.includes('ہے')));
+  assert.ok(insights.data.grammar.points.some((p) => p.title.includes('postpositions')));
+
+  await call('DELETE', '/v1/admin/dictionary/ur-shukriya', { auth: ownerToken });
+});

@@ -80,6 +80,7 @@ const QUICK_SAMPLES: { text: string; hint: string; target: DictLangCode }[] = [
   { text: '你好', hint: '中文', target: 'bn' },
   { text: 'ধন্যবাদ', hint: 'বাংলা', target: 'en' },
   { text: 'Terima kasih', hint: 'ID', target: 'en' },
+  { text: 'شکریہ', hint: 'اردو', target: 'en' },
   { text: 'Knowledge', hint: 'EN', target: 'zh-Hans' },
   { text: '学习', hint: 'HSK 1', target: 'en' },
 ];
@@ -205,14 +206,17 @@ function detectClientLang(text: string): { lang: DictLangCode; isPinyin: boolean
   if (!s) return null;
   let bn = 0;
   let zh = 0;
+  let ur = 0;
   let latin = 0;
   for (const ch of s) {
     const cp = ch.codePointAt(0) || 0;
     if (cp >= 0x0980 && cp <= 0x09ff) bn++;
     else if ((cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf)) zh++;
+    else if (cp >= 0x0600 && cp <= 0x06ff) ur++;
     else if ((cp >= 0x0041 && cp <= 0x005a) || (cp >= 0x0061 && cp <= 0x007a)) latin++;
   }
-  if (bn === 0 && zh === 0 && latin === 0) return null;
+  if (bn === 0 && zh === 0 && ur === 0 && latin === 0) return null;
+  if (ur >= bn && ur >= zh && ur >= latin && ur > 0) return { lang: 'ur', isPinyin: false };
   if (bn >= zh && bn >= latin && bn > 0) return { lang: 'bn', isPinyin: false };
   if (zh >= bn && zh >= latin && zh > 0) return { lang: 'zh-Hans', isPinyin: false };
   if (isLikelyPinyinClient(s)) return { lang: 'zh-Hans', isPinyin: true };
@@ -447,11 +451,13 @@ function renderClickableChineseExample(example: string, onSelectWord: (w: string
 }
 
 function buildAdhocEntry(target: string): DictionaryEntry {
-  const adhocLang: 'zh' | 'bn' | 'en' | 'id' = /[\u4e00-\u9fff]/.test(target)
+  const adhocLang: DictionaryEntry['language'] = /[\u4e00-\u9fff]/.test(target)
     ? 'zh'
     : /[\u0980-\u09ff]/.test(target)
       ? 'bn'
-      : 'en';
+      : /[\u0600-\u06ff]/.test(target)
+        ? 'ur'
+        : 'en';
   return {
     id: `adhoc-${target}`,
     language: adhocLang,
@@ -462,6 +468,7 @@ function buildAdhocEntry(target: string): DictionaryEntry {
     meaning_bn: '',
     meaning_zh: '',
     meaning_id: '',
+    meaning_ur: '',
     example: '',
     example_translation: '',
     hsk_level: '',
@@ -1337,7 +1344,7 @@ export const DictionaryPage: React.FC = () => {
 
             {/* Row 2: Stretched Target Language Switcher (stacks below 420px, beside Translate button on mobile, full-width on sm+) */}
             <div className="flex flex-col min-[420px]:flex-row items-stretch min-[420px]:items-center gap-2">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-emerald-950/[0.06] dark:bg-black/25 border border-emerald-900/30 dark:border-white/25 flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-xl bg-emerald-950/[0.06] dark:bg-black/25 border border-emerald-900/30 dark:border-white/25 flex-1">
                 {LANG_OPTIONS.map((l) => {
                   const selected = targetLang === l.code;
                   return (
@@ -1528,7 +1535,10 @@ export const DictionaryPage: React.FC = () => {
 
                     {/* Translated Text Display */}
                     <div className="space-y-1.5">
-                      <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-sanzar-text leading-snug whitespace-pre-wrap">
+                      <p
+                        dir={getDictionaryLanguage(translation.targetLanguage)?.dir ?? 'ltr'}
+                        className="text-2xl sm:text-3xl font-extrabold tracking-tight text-sanzar-text leading-snug whitespace-pre-wrap"
+                      >
                         {translation.translatedText}
                       </p>
                       {translation.targetPinyin && (
@@ -1540,7 +1550,12 @@ export const DictionaryPage: React.FC = () => {
                         </p>
                       )}
                       <div className="flex items-center gap-2 text-xs text-sanzar-muted flex-wrap">
-                        <span className="truncate">{query.trim()}</span>
+                        <span
+                          dir={getDictionaryLanguage(translation.sourceLanguage)?.dir ?? 'ltr'}
+                          className="truncate"
+                        >
+                          {query.trim()}
+                        </span>
                         {translation.sourcePinyin && (
                           <span className="font-semibold">
                             · {renderPinyin(translation.sourcePinyin, true)}
@@ -1604,7 +1619,9 @@ export const DictionaryPage: React.FC = () => {
           )}
 
           {/* Auto-displayed Writing & Stroke Studio (synced with Translate button) */}
-          {translation?.translatedText?.trim() && translation.translatedText.trim().length <= 24 && (
+          {translation?.translatedText?.trim() &&
+            translation.translatedText.trim().length <= 24 &&
+            (getDictionaryLanguage(translation.targetLanguage)?.writingStudio ?? 'none') !== 'none' && (
             <div className="sanzar-card p-4 sm:p-5 border-sanzar-primary/25">
               <Suspense
                 fallback={
@@ -1618,9 +1635,9 @@ export const DictionaryPage: React.FC = () => {
                   language={
                     translation.targetLanguage === 'zh-Hans'
                       ? 'zh'
-                      : translation.targetLanguage === 'id'
-                        ? 'en'
-                        : translation.targetLanguage
+                      : translation.targetLanguage === 'bn'
+                        ? 'bn'
+                        : 'en'
                   }
                   phonetic={translation.targetPinyin || ''}
                   charEntries={[]}
@@ -1813,6 +1830,7 @@ export const DictionaryPage: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-4">
                 {entries.map((entry) => {
                   const isSaved = savedEntryIdSet.has(entry.id);
+                  const entryLangMeta = getDictionaryLanguage(entry.language);
                   return (
                     <article
                       key={entry.id}
@@ -1824,7 +1842,10 @@ export const DictionaryPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1.5">
                             <div className="flex items-baseline gap-2.5 flex-wrap">
-                              <h2 className="text-xl font-black tracking-tight text-sanzar-text group-hover:text-sanzar-primary transition-colors">
+                              <h2
+                                dir={entryLangMeta?.dir ?? 'ltr'}
+                                className="text-xl font-black tracking-tight text-sanzar-text group-hover:text-sanzar-primary transition-colors"
+                              >
                                 {highlightMatch(entry.word, debouncedQuery)}
                               </h2>
                               {entry.phonetic && (
@@ -1915,6 +1936,7 @@ export const DictionaryPage: React.FC = () => {
                                   {mLang.short}
                                 </span>
                                 <p
+                                  dir={mLang.dir}
                                   className={`${
                                     idx === 0 ? 'text-sanzar-text font-medium' : 'text-sanzar-text2'
                                   } leading-snug`}
@@ -1930,7 +1952,9 @@ export const DictionaryPage: React.FC = () => {
                       {/* Example Callout */}
                       {entry.example && (
                         <div className="pl-3 border-l-2 border-sanzar-primary/45 text-xs space-y-0.5 bg-sanzar-surface2/50 rounded-r-xl py-2 pr-2.5">
-                          <p className="font-semibold text-sanzar-text leading-relaxed">{entry.example}</p>
+                          <p dir={entryLangMeta?.dir ?? 'ltr'} className="font-semibold text-sanzar-text leading-relaxed">
+                            {entry.example}
+                          </p>
                           {entry.example_translation && (
                             <p className="text-sanzar-muted leading-relaxed">{entry.example_translation}</p>
                           )}
@@ -2250,14 +2274,18 @@ export const DictionaryPage: React.FC = () => {
       )}
 
       {/* ==================== ENHANCED VOCABULARY DETAIL MODAL ==================== */}
-      {detailEntry && (
+      {detailEntry && (() => {
+        const detailLangMeta = getDictionaryLanguage(detailEntry.language);
+        return (
         <Modal title="Vocabulary Details" onClose={closeEntryModal}>
           <div className="space-y-5">
             {/* Headword Hero Banner */}
             <div className="rounded-2xl bg-sanzar-surface2 p-5 border border-sanzar-border space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <h3 className="text-3xl font-black tracking-tight text-sanzar-text">{detailEntry.word}</h3>
+                  <h3 dir={detailLangMeta?.dir ?? 'ltr'} className="text-3xl font-black tracking-tight text-sanzar-text">
+                    {detailEntry.word}
+                  </h3>
                   {detailEntry.phonetic && (
                     <p className="text-base font-bold text-sanzar-primary">
                       {renderPinyin(detailEntry.phonetic, detailEntry.language === 'zh')}
@@ -2351,7 +2379,7 @@ export const DictionaryPage: React.FC = () => {
                         <span className={`text-xs font-extrabold w-10 shrink-0 ${mLang.meaningTextClass}`}>
                           {mLang.short}
                         </span>
-                        <span className="text-sm font-medium text-sanzar-text">
+                        <span dir={mLang.dir} className="text-sm font-medium text-sanzar-text">
                           {getEntryMeaning(detailEntry, mLang.code)}
                         </span>
                       </div>
@@ -2367,7 +2395,7 @@ export const DictionaryPage: React.FC = () => {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-sanzar-muted">Example in Context</p>
                 <div className="p-4 rounded-xl bg-sanzar-surface2/70 border-l-4 border-sanzar-primary flex items-start justify-between gap-3">
                   <div className="space-y-1">
-                    <p className="text-sm font-bold text-sanzar-text leading-relaxed">
+                    <p dir={detailLangMeta?.dir ?? 'ltr'} className="text-sm font-bold text-sanzar-text leading-relaxed">
                       {detailEntry.language === 'zh'
                         ? renderClickableChineseExample(detailEntry.example, jumpToWord)
                         : detailEntry.example}
@@ -2389,7 +2417,8 @@ export const DictionaryPage: React.FC = () => {
             )}
 
             {/* On-Demand Hybrid Writing Studio (Chinese Mìzìgé + Bangla Matra-grid + English 4-line grid) */}
-            {detailEntry.word.trim().length <= 24 && (
+            {detailEntry.word.trim().length <= 24 &&
+              (detailLangMeta?.writingStudio ?? 'latin') !== 'none' && (
               <Suspense
                 fallback={
                   <div className="py-6 flex items-center justify-center gap-2 text-xs text-sanzar-muted">
@@ -2399,7 +2428,13 @@ export const DictionaryPage: React.FC = () => {
               >
                 <HanziStrokeStudio
                   word={detailEntry.word}
-                  language={detailEntry.language === 'id' ? 'en' : detailEntry.language}
+                  language={
+                    detailLangMeta?.writingStudio === 'hanzi'
+                      ? 'zh'
+                      : detailLangMeta?.writingStudio === 'bangla'
+                        ? 'bn'
+                        : 'en'
+                  }
                   phonetic={detailEntry.phonetic}
                   charEntries={charEntries}
                   relatedWords={relatedWords}
@@ -2410,7 +2445,8 @@ export const DictionaryPage: React.FC = () => {
             )}
           </div>
         </Modal>
-      )}
+        );
+      })()}
       {recallOpen && (
         <TimedRecallModal
           cards={filteredSaved.map((item) => ({

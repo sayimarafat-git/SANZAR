@@ -62,6 +62,7 @@ export const FirstVisitOnboarding: React.FC<{ onDone: (goTo?: '/login' | '/regis
                 <option value="bn">বাংলা</option>
                 <option value="zh">中文</option>
                 <option value="id">Bahasa Indonesia</option>
+                <option value="ur">اردو (Urdu)</option>
               </select>
             </div>
             <button
@@ -227,6 +228,7 @@ export const PostLoginOnboarding: React.FC<{ onCompleted: () => void }> = ({ onC
                   <option value="bn">বাংলা</option>
                   <option value="zh">中文</option>
                   <option value="id">Bahasa Indonesia</option>
+                  <option value="ur">اردو (Urdu)</option>
                 </select>
               </label>
               <label className="block space-y-1 text-xs font-semibold text-sanzar-text2">
@@ -253,7 +255,15 @@ export const PostLoginOnboarding: React.FC<{ onCompleted: () => void }> = ({ onC
               {LEVELS.map((l) => {
                 const selected = levelId === l.id;
                 const label =
-                  lang === 'bn' ? l.name_bn : lang === 'zh' ? l.name_zh : lang === 'id' ? l.name_id : l.name;
+                  lang === 'bn'
+                    ? l.name_bn
+                    : lang === 'zh'
+                      ? l.name_zh
+                      : lang === 'id'
+                        ? l.name_id
+                        : lang === 'ur'
+                          ? l.name_ur
+                          : l.name;
                 return (
                   <button
                     key={l.id}

@@ -19,6 +19,7 @@ function langName(code: DictLangCode): string {
   if (code === 'zh-Hans') return '简体中文';
   if (code === 'bn') return 'বাংলা';
   if (code === 'id') return 'Bahasa Indonesia';
+  if (code === 'ur') return 'اردو';
   return 'English';
 }
 

@@ -14,8 +14,8 @@ export const atLeast = (role: string | undefined | null, min: Role): boolean =>
   role !== undefined && role !== null && role in ROLE_RANK && ROLE_RANK[role as Role] >= ROLE_RANK[min];
 
 export const LEVELS = [
-  { id: 'zh', name: 'Chinese', name_bn: 'চীনা ভাষা', name_zh: '中文', name_id: 'Bahasa Mandarin' },
-  { id: 'en', name: 'English', name_bn: 'ইংরেজি', name_zh: '英语', name_id: 'Bahasa Inggris' },
+  { id: 'zh', name: 'Chinese', name_bn: 'চীনা ভাষা', name_zh: '中文', name_id: 'Bahasa Mandarin', name_ur: 'چینی زبان' },
+  { id: 'en', name: 'English', name_bn: 'ইংরেজি', name_zh: '英语', name_id: 'Bahasa Inggris', name_ur: 'انگریزی' },
 ];
 
 export interface UserProfile {
@@ -40,6 +40,7 @@ export interface Level {
   name_bn: string;
   name_zh: string;
   name_id?: string;
+  name_ur?: string;
 }
 
 export interface Subject {
@@ -48,6 +49,7 @@ export interface Subject {
   name_bn: string;
   name_zh: string;
   name_id?: string;
+  name_ur?: string;
   icon: string;
   color: string;
   sort?: number;
@@ -88,11 +90,11 @@ export interface Book {
   chapters: Chapter[];
 }
 
-export type DictLangCode = 'en' | 'bn' | 'zh-Hans' | 'id';
+export type DictLangCode = 'en' | 'bn' | 'zh-Hans' | 'id' | 'ur';
 
 export interface DictionaryEntry {
   id: string;
-  language: 'zh' | 'en' | 'bn' | 'id';
+  language: 'zh' | 'en' | 'bn' | 'id' | 'ur' | string;
   language_code?: DictLangCode;
   word: string;
   phonetic: string;
@@ -101,6 +103,7 @@ export interface DictionaryEntry {
   meaning_bn: string;
   meaning_zh: string;
   meaning_id?: string;
+  meaning_ur?: string;
   meanings?: Record<string, string>;
   example: string;
   example_translation: string;

@@ -44,7 +44,7 @@ const normalizeDailyGoal = (raw: string | null): number | null => {
 
 const normalizeTheme = (raw: string | null): ThemeMode => (raw === 'dark' ? 'dark' : 'light');
 const normalizeLang = (raw: string | null): Lang =>
-  raw === 'bn' || raw === 'en' || raw === 'zh' || raw === 'id' ? raw : 'en';
+  raw === 'bn' || raw === 'en' || raw === 'zh' || raw === 'id' || raw === 'ur' ? raw : 'en';
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<Lang>(() => normalizeLang(localStorage.getItem(K_LANG)));
@@ -72,6 +72,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
   }, [lang]);
 
   useEffect(() => {

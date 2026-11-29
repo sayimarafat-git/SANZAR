@@ -149,17 +149,20 @@ export function detectLanguageFromText(text) {
   if (!s) return { language: 'en', confidence: 0, isPinyin: false };
   let bn = 0;
   let zh = 0;
+  let ur = 0;
   let latin = 0;
   for (const ch of s) {
     const code = ch.codePointAt(0);
     if (code >= 0x0980 && code <= 0x09ff) bn++;
     else if ((code >= 0x4e00 && code <= 0x9fff) || (code >= 0x3400 && code <= 0x4dbf)) zh++;
+    else if (code >= 0x0600 && code <= 0x06ff) ur++;
     else if ((code >= 0x0041 && code <= 0x005a) || (code >= 0x0061 && code <= 0x007a)) latin++;
   }
-  const total = bn + zh + latin;
+  const total = bn + zh + ur + latin;
   if (total === 0) return { language: 'en', confidence: 0.2, isPinyin: false };
-  if (bn >= zh && bn >= latin && bn > 0) return { language: 'bn', confidence: Number((bn / total).toFixed(2)), isPinyin: false };
-  if (zh >= bn && zh >= latin && zh > 0) return { language: 'zh-Hans', confidence: Number((zh / total).toFixed(2)), isPinyin: false };
+  if (bn >= zh && bn >= ur && bn >= latin && bn > 0) return { language: 'bn', confidence: Number((bn / total).toFixed(2)), isPinyin: false };
+  if (zh >= bn && zh >= ur && zh >= latin && zh > 0) return { language: 'zh-Hans', confidence: Number((zh / total).toFixed(2)), isPinyin: false };
+  if (ur >= bn && ur >= zh && ur >= latin && ur > 0) return { language: 'ur', confidence: Number((ur / total).toFixed(2)), isPinyin: false };
   if (isLikelyPinyin(s)) {
     return { language: 'zh-Hans', confidence: 0.85, isPinyin: true };
   }
@@ -1677,6 +1680,57 @@ function buildFallbackGrammar(text, language) {
       summary: isCorrect
         ? 'Analyzed Indonesian sentence structure, negation, and prepositions.'
         : 'Detected a common Indonesian grammar issue and suggested a fix.',
+      points,
+      tips,
+    };
+  }
+
+  if (language === 'ur') {
+    // Deterministic Urdu checks (SOV word order, ergative نے, auxiliaries, postpositions)
+    if (/(?:^|\s)وہ\s+نے(?:\s|$)/.test(correctedText)) {
+      correctedText = correctedText.replace(/(^|\s)وہ\s+نے(\s|$)/g, '$1اس نے$2');
+      isCorrect = false;
+      points.push({
+        title: 'Oblique pronoun before نے (اس نے)',
+        explanation: 'Before postpositions such as نے, the pronoun وہ changes to its oblique form اس (اس نے).',
+        example: 'اس نے کتاب پڑھی۔',
+      });
+    }
+    if (/(?:^|\s)نے(?:\s|$)/.test(trimmed)) {
+      points.push({
+        title: 'Ergative marker نے (ne)',
+        explanation: 'In perfective past tenses with transitive verbs, نے marks the subject and the verb agrees with the object in gender and number.',
+        example: 'علی نے سیب کھایا۔ / اس نے کتاب پڑھی۔',
+      });
+    }
+    if (/(?:^|\s)(ہے|ہیں|تھا|تھے|تھی|تھیں)(?:[\s۔!?]|$)/.test(trimmed)) {
+      points.push({
+        title: 'Urdu verb auxiliaries (ہے / ہیں / تھا / تھے)',
+        explanation: 'Clause-final auxiliaries mark tense, number, gender, and politeness (ہے singular, ہیں plural/respectful آپ, تھا/تھے/تھی past).',
+        example: 'وہ گھر میں ہے۔ / آپ کیسے ہیں؟ / ہم کل وہاں تھے۔',
+      });
+    }
+    if (/(?:^|\s)(میں|پر|سے|کو|کا|کی|کے)(?:\s|$)/.test(trimmed)) {
+      points.push({
+        title: 'Urdu postpositions (میں / پر / سے / کو / کا / کی / کے)',
+        explanation: 'Urdu places postpositions after nouns (میز پر = on the table). Possessive کا / کی / کے agrees in gender and number with the following noun.',
+        example: 'میز پر کتاب ہے / میرا دوست اسکول میں ہے۔',
+      });
+    }
+    if (points.length === 0) {
+      points.push({
+        title: 'Urdu SOV word order',
+        explanation: 'Standard Urdu follows Subject + Object + Verb word order, placing the main verb and auxiliary at the end of the clause.',
+        example: 'میں روزانہ اردو سیکھتا ہوں۔',
+      });
+    }
+    tips.push('Use SOV word order, oblique pronouns before postpositions (اس نے / اس کو), and match کا / کی / کے to the possessed noun.');
+    return {
+      isCorrect,
+      correctedText,
+      summary: isCorrect
+        ? 'Analyzed Urdu SOV word order, postpositions, and verb auxiliaries.'
+        : 'Detected a common Urdu grammar issue and suggested a fix.',
       points,
       tips,
     };

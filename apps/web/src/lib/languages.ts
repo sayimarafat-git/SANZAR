@@ -1,6 +1,6 @@
 import type { DictLangCode, DictionaryEntry } from './models';
 
-export type WritingStudioKind = 'latin' | 'hanzi' | 'bangla';
+export type WritingStudioKind = 'latin' | 'hanzi' | 'bangla' | 'none';
 
 export const BIPA_CEFR_LEVELS: string[] = [
   'BIPA 1 / A1',
@@ -22,6 +22,7 @@ export interface DictionaryLanguageMeta {
   badgeClass: string;
   ttsLang: string;
   writingStudio: WritingStudioKind;
+  dir: 'ltr' | 'rtl';
   alwaysVisible: boolean;
 }
 
@@ -42,6 +43,7 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25',
     ttsLang: 'en-US',
     writingStudio: 'latin',
+    dir: 'ltr',
     alwaysVisible: true,
   },
   {
@@ -56,6 +58,7 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
     ttsLang: 'zh-CN',
     writingStudio: 'hanzi',
+    dir: 'ltr',
     alwaysVisible: true,
   },
   {
@@ -70,6 +73,7 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
     ttsLang: 'bn-BD',
     writingStudio: 'bangla',
+    dir: 'ltr',
     alwaysVisible: false,
   },
   {
@@ -84,6 +88,22 @@ export const DICTIONARY_LANGUAGES: readonly DictionaryLanguageMeta[] = [
     badgeClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25',
     ttsLang: 'id-ID',
     writingStudio: 'latin',
+    dir: 'ltr',
+    alwaysVisible: false,
+  },
+  {
+    code: 'ur',
+    dbCode: 'ur',
+    label: 'Urdu',
+    nativeLabel: 'اردو',
+    short: 'UR',
+    levelLabel: 'CEFR Level',
+    levels: ['A1', 'A2', 'B1', 'B2', 'C1'],
+    meaningTextClass: 'text-violet-600 dark:text-violet-400',
+    badgeClass: 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25',
+    ttsLang: 'ur-PK',
+    writingStudio: 'none',
+    dir: 'rtl',
     alwaysVisible: false,
   },
 ];
@@ -108,6 +128,7 @@ export function getEntryMeaning(entry: DictionaryEntry, code: DictLangCode): str
   if (code === 'zh-Hans') return entry.meaning_zh || '';
   if (code === 'bn') return entry.meaning_bn || '';
   if (code === 'id') return entry.meaning_id || '';
+  if (code === 'ur') return entry.meaning_ur || '';
   return '';
 }
 

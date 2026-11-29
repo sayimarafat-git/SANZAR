@@ -654,7 +654,10 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
     setBusy(true);
     const cleanedMeanings: Record<string, string> = {};
     for (const l of DICTIONARY_LANGUAGES) {
-      cleanedMeanings[l.dbCode] = (meanings[l.dbCode] || '').trim();
+      const val = (meanings[l.dbCode] || '').trim();
+      if (val) {
+        cleanedMeanings[l.dbCode] = val;
+      }
     }
     try {
       await apiRequest(`/v1/admin/dictionary/${encodeURIComponent(id)}`, {
@@ -668,7 +671,7 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
           meaning_bn: cleanedMeanings.bn || '',
           meaning_zh: cleanedMeanings.zh || '',
           meaning_id: cleanedMeanings.id || '',
-          meanings: cleanedMeanings,
+          ...(Object.keys(cleanedMeanings).length > 0 ? { meanings: cleanedMeanings } : {}),
           example: f.example.trim(),
           example_translation: f.example_translation.trim(),
           hsk_level: f.hsk_level.trim(),
@@ -702,7 +705,12 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
         </label>
         <label className="space-y-1">
           <span>Word / Phrase</span>
-          <input value={f.word} onChange={(e) => setF({ ...f, word: e.target.value })} className="sanzar-input text-sm" />
+          <input
+            dir={getDictionaryLanguage(f.language)?.dir ?? 'ltr'}
+            value={f.word}
+            onChange={(e) => setF({ ...f, word: e.target.value })}
+            className="sanzar-input text-sm"
+          />
         </label>
         <label className="space-y-1">
           <span>Pinyin / IPA</span>
@@ -742,6 +750,7 @@ const DictionaryForm: React.FC<{ entry: DictionaryEntry | null; onDone: () => vo
         <label key={l.code} className="block space-y-1">
           <span>{l.label} meaning</span>
           <input
+            dir={l.dir}
             value={meanings[l.dbCode] ?? ''}
             onChange={(e) => setMeanings((prev) => ({ ...prev, [l.dbCode]: e.target.value }))}
             className="sanzar-input text-sm"
