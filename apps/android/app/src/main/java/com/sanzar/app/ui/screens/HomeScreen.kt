@@ -614,6 +614,19 @@ private fun HomeFlashcardsCard(
     val palette = LocalSanzarPalette.current
     var idx by remember(savedVocabulary.size) { mutableIntStateOf(0) }
     var flipped by remember { mutableStateOf(false) }
+    var recallOpen by remember { mutableStateOf(false) }
+
+    val recallCards = remember(savedVocabulary) {
+        savedVocabulary.mapIndexed { i, item ->
+            com.sanzar.app.core.RecallCard(
+                id = item["id"] ?: "sv_$i",
+                word = item["word"].orEmpty(),
+                phonetic = item["phonetic"].orEmpty(),
+                meaning = item["meaning"].orEmpty(),
+                lang = item["source_language"] ?: "en"
+            )
+        }.filter { it.word.isNotBlank() && it.meaning.isNotBlank() }
+    }
 
     SanzarCard(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -632,9 +645,26 @@ private fun HomeFlashcardsCard(
                         SanzarPill(text = "${savedVocabulary.size}")
                     }
                 }
-                TextButton(onClick = onOpenDictionary) {
-                    Text(s("dictionary"))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (recallCards.isNotEmpty()) {
+                        FilledTonalButton(
+                            onClick = { recallOpen = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("Timed Recall", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    TextButton(onClick = onOpenDictionary) {
+                        Text(s("dictionary"))
+                    }
                 }
+            }
+
+            if (recallOpen) {
+                com.sanzar.app.ui.components.TimedRecallDialog(
+                    cards = recallCards,
+                    onDismiss = { recallOpen = false }
+                )
             }
 
             if (savedVocabulary.isEmpty()) {

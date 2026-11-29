@@ -54,6 +54,7 @@ import type {
 } from '../../lib/models';
 import { Modal, useToast } from '../../components/SanzarUI';
 import { LanguageInsightsPanel } from '../../components/LanguageInsightsPanel';
+import { TimedRecallModal } from '../../components/TimedRecallModal';
 import {
   addLocalTranslationHistory,
   deleteLocalTranslationHistory,
@@ -672,6 +673,7 @@ export const DictionaryPage: React.FC = () => {
   const [savedItems, setSavedItems] = useState<SavedVocabularyItem[]>([]);
   const [savedSearch, setSavedSearch] = useState('');
   const [flashcardMode, setFlashcardMode] = useState(false);
+  const [recallOpen, setRecallOpen] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
 
@@ -2000,22 +2002,32 @@ export const DictionaryPage: React.FC = () => {
                     className="sanzar-input pl-10 text-xs py-2"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFlashcardMode((v) => !v);
-                    setCardIndex(0);
-                    setCardFlipped(false);
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold border transition inline-flex items-center gap-2 self-start sm:self-auto ${
-                    flashcardMode
-                      ? 'bg-sanzar-primary text-sanzar-onPrimary border-sanzar-primary'
-                      : 'bg-sanzar-surface border-sanzar-border text-sanzar-text hover:bg-sanzar-surface2'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  {flashcardMode ? 'Back to List' : `Practice Flashcards (${filteredSaved.length})`}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setRecallOpen(true)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-sanzar-primary text-sanzar-onPrimary hover:opacity-95 transition inline-flex items-center gap-2"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    Timed Recall
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFlashcardMode((v) => !v);
+                      setCardIndex(0);
+                      setCardFlipped(false);
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition inline-flex items-center gap-2 ${
+                      flashcardMode
+                        ? 'bg-sanzar-primary text-sanzar-onPrimary border-sanzar-primary'
+                        : 'bg-sanzar-surface border-sanzar-border text-sanzar-text hover:bg-sanzar-surface2'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    {flashcardMode ? 'Back to List' : `Practice Flashcards (${filteredSaved.length})`}
+                  </button>
+                </div>
               </div>
 
               {/* Flashcard Review Mode */}
@@ -2398,6 +2410,20 @@ export const DictionaryPage: React.FC = () => {
             )}
           </div>
         </Modal>
+      )}
+      {recallOpen && (
+        <TimedRecallModal
+          cards={filteredSaved.map((item) => ({
+            id: item.id,
+            word: item.word,
+            phonetic: item.phonetic,
+            partOfSpeech: item.part_of_speech,
+            meaning: item.meaning,
+            lang: item.source_language,
+          }))}
+          onClose={() => setRecallOpen(false)}
+          onSpeak={(text, langCode) => speakText(text, toCanonicalLang(langCode))}
+        />
       )}
     </div>
   );

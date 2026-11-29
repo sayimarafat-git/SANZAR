@@ -82,8 +82,9 @@ fun DictionaryScreen(
     var cardIndex by remember { mutableIntStateOf(0) }
     var cardFlipped by remember { mutableStateOf(false) }
 
-    // Writing practice modal
+    // Writing practice modal & Timed Recall modal
     var practiceEntry by remember { mutableStateOf<DictionaryEntry?>(null) }
+    var recallOpen by remember { mutableStateOf(false) }
 
     val detectedLang = remember(query) { SanzarLanguages.detectClientScript(query) }
     LaunchedEffect(detectedLang) {
@@ -574,6 +575,11 @@ fun DictionaryScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             FilledTonalButton(
+                                onClick = { recallOpen = true }
+                            ) {
+                                Text("Recall")
+                            }
+                            FilledTonalButton(
                                 onClick = {
                                     flashcardMode = !flashcardMode
                                     cardIndex = 0
@@ -706,6 +712,26 @@ fun DictionaryScreen(
             entry = entry,
             onSpeak = { speak(entry.word, entry.language, 0.85f) },
             onDismiss = { practiceEntry = null }
+        )
+    }
+
+    // Timed Recall & Spaced Review Dialog (10s/5s/3s + Daily/3d/7d + >40% correction pass)
+    if (recallOpen) {
+        val recallCards = remember(filteredSaved) {
+            filteredSaved.mapIndexed { i, item ->
+                com.sanzar.app.core.RecallCard(
+                    id = item["id"] ?: "sv_$i",
+                    word = item["word"].orEmpty(),
+                    phonetic = item["phonetic"].orEmpty(),
+                    meaning = item["meaning"].orEmpty(),
+                    lang = item["source_language"] ?: "en"
+                )
+            }.filter { it.word.isNotBlank() && it.meaning.isNotBlank() }
+        }
+        com.sanzar.app.ui.components.TimedRecallDialog(
+            cards = recallCards,
+            onSpeak = { word, lang -> speak(word, lang, 1.0f) },
+            onDismiss = { recallOpen = false }
         )
     }
 }

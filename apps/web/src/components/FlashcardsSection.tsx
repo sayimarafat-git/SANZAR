@@ -21,6 +21,7 @@ import {
 } from '../lib/study-flashcards';
 import { getLocalSavedVocabulary, syncSavedVocabulary } from '../features/dictionary/dictionary-db';
 import { Modal } from './SanzarUI';
+import { TimedRecallModal } from './TimedRecallModal';
 
 export type FlashcardSource = 'vocab' | StudyFlashcardSource;
 export type FlashcardFilter = 'all' | 'vocab' | 'lesson' | 'qa_quiz';
@@ -540,6 +541,20 @@ export const HomeFlashcardsSection: React.FC = () => {
   const { user } = useAuth();
   const { items, counts, isLoading } = useUnifiedFlashcards();
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [recallOpen, setRecallOpen] = useState(false);
+
+  const recallCards = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        word: item.front,
+        phonetic: item.phonetic,
+        partOfSpeech: item.partOfSpeech,
+        meaning: item.back,
+        lang: item.lang,
+      })),
+    [items]
+  );
 
   const previewItems = useMemo(() => items.slice(0, 6), [items]);
   const summary = useMemo(() => deckSummaryText(counts), [counts]);
@@ -636,6 +651,13 @@ export const HomeFlashcardsSection: React.FC = () => {
                 </Link>
                 <button
                   type="button"
+                  onClick={() => setRecallOpen(true)}
+                  className="px-3.5 py-2 rounded-xl border border-sanzar-primary/40 bg-sanzar-primarySoft text-sanzar-primary text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition"
+                >
+                  Timed Recall
+                </button>
+                <button
+                  type="button"
                   onClick={() => setReviewOpen(true)}
                   className="px-4 py-2 rounded-xl bg-sanzar-primary text-sanzar-onPrimary text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:opacity-95 transition"
                 >
@@ -648,6 +670,13 @@ export const HomeFlashcardsSection: React.FC = () => {
       </div>
 
       <FlashcardReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} items={items} />
+      {recallOpen && (
+        <TimedRecallModal
+          cards={recallCards}
+          onClose={() => setRecallOpen(false)}
+          onSpeak={(text, lang) => speakCardWord(text, lang)}
+        />
+      )}
     </section>
   );
 };
