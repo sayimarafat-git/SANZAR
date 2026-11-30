@@ -20,7 +20,7 @@
    - The workflow in `.github/workflows/ci-cd.yml` runs automatically on each push to `main`.
    - It builds the web app and API tests, then deploys the Cloudflare Worker on pushes to `main`.
    - Set `VITE_API_BASE`, `VITE_LOGTO_ENDPOINT`, and `VITE_LOGTO_APP_ID` for the web build.
-   - Set the `LOGTO_API_RESOURCE` GitHub secret to the same API resource configured in Logto and the Android app.
+   - Web sign-in uses Logto's OIDC opaque access token, so the Logto Free plan does not need a custom API resource.
 
 3. **Cloudflare Worker Configuration**
    - Ensure the following variables are set as **GitHub repository secrets** (Settings → Secrets → Actions):
@@ -28,9 +28,9 @@
      - `WRANGLER_ACCOUNT_ID` – your Cloudflare account ID.
    - The deployment workflow generates `apps/api/wrangler.toml` from `apps/api/wrangler.example.toml`.
      It requires `API_CUSTOM_DOMAIN`, `D1_DATABASE_ID`, `LOGTO_ISSUER`, `LOGTO_JWKS_URL`,
-     `LOGTO_API_RESOURCE`, `ALLOWED_ORIGINS`, and `RELEASE_REPO` as GitHub repository secrets.
-     The Logto API resource must match the resource requested by both clients and the `aud` claim
-     on Logto access tokens.
+     `ALLOWED_ORIGINS`, and `RELEASE_REPO` as GitHub repository secrets.
+     In `userinfo` mode, the Worker validates each opaque access token through the Logto OIDC
+     UserInfo endpoint (`/oidc/me`). This avoids requiring a custom API resource on Logto Free.
    - The Worker configuration defines the API route and D1 binding:
      ```toml
      name = "sanzar-api"

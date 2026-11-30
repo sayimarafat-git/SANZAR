@@ -6,14 +6,10 @@ export const LOGTO_ENDPOINT =
 export const LOGTO_APP_ID =
   (import.meta.env.VITE_LOGTO_APP_ID || '').trim();
 
-export const LOGTO_API_RESOURCE =
-  (import.meta.env.VITE_LOGTO_API_RESOURCE || 'https://api.sanzar.pro').trim();
-
 export const logtoConfig: LogtoConfig = {
   endpoint: LOGTO_ENDPOINT,
   appId: LOGTO_APP_ID,
   scopes: [UserScope.Email, UserScope.Profile],
-  resources: [LOGTO_API_RESOURCE],
 };
 
 export function getCallbackUrl(): string {

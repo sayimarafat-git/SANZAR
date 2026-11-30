@@ -1,5 +1,6 @@
 # Local Cloudflare Worker settings for `wrangler dev` (copy to `.dev.vars`, which is gitignored)
-LOGTO_API_RESOURCE=https://api.sanzar.pro
+# Opaque Logto tokens are validated through the tenant's OIDC UserInfo endpoint.
+LOGTO_AUTH_MODE=userinfo
 SUPER_ADMIN_EMAILS=admin@example.com
 # GOOGLE_TRANSLATE_API_KEY=your-google-translate-api-key
 # LIBRETRANSLATE_API_KEY=your-libretranslate-api-key

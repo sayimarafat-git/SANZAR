@@ -58,7 +58,6 @@ jobs:
           VITE_API_BASE: ${{ secrets.VITE_API_BASE }}
           VITE_LOGTO_ENDPOINT: ${{ secrets.VITE_LOGTO_ENDPOINT }}
           VITE_LOGTO_APP_ID: ${{ secrets.VITE_LOGTO_APP_ID }}
-          VITE_LOGTO_API_RESOURCE: ${{ secrets.LOGTO_API_RESOURCE }}
         run: |
           cd apps/web
           npm ci
@@ -79,7 +78,6 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           LOGTO_ISSUER: ${{ secrets.LOGTO_ISSUER }}
           LOGTO_JWKS_URL: ${{ secrets.LOGTO_JWKS_URL }}
-          LOGTO_API_RESOURCE: ${{ secrets.LOGTO_API_RESOURCE }}
           ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
           RELEASE_REPO: ${{ secrets.RELEASE_REPO }}
         run: |
@@ -94,7 +92,6 @@ jobs:
               "D1_DATABASE_ID",
               "LOGTO_ISSUER",
               "LOGTO_JWKS_URL",
-              "LOGTO_API_RESOURCE",
               "ALLOWED_ORIGINS",
               "RELEASE_REPO",
             ];

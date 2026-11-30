@@ -32,7 +32,7 @@ async function token(uid = 'owner-user', email = OWNER, audience = AUDIENCE) {
   return `${input}.${Buffer.from(signature).toString('base64url')}`;
 }
 
-async function call(method, path, { auth, body } = {}) {
+async function call(method, path, { auth, body, fetcher, workerEnv = env } = {}) {
   const response = await worker.fetch(new Request(`https://api.test${path}`, {
     method,
     headers: {
@@ -40,8 +40,8 @@ async function call(method, path, { auth, body } = {}) {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }), env, undefined, {
-    fetcher: async () => new Response(JSON.stringify({ keys: [jwk] })),
+  }), workerEnv, undefined, {
+    fetcher: fetcher || (async () => new Response(JSON.stringify({ keys: [jwk] }))),
   });
   return { response, data: response.status === 204 ? null : await response.json() };
 }
@@ -131,6 +131,40 @@ test('profile requires a valid API access token and bootstraps the owner private
 test('profile rejects a token issued for a client instead of the API resource', async () => {
   const { response, data } = await call('GET', '/v1/me', {
     auth: await token('wrong-audience-user', OWNER, 'web-client-id'),
+  });
+  assert.equal(response.status, 401);
+  assert.equal(data.error.code, 'unauthenticated');
+});
+
+test('free-tier mode validates opaque access tokens through Logto UserInfo', async () => {
+  const freeEnv = { ...env, LOGTO_AUTH_MODE: 'userinfo' };
+  delete freeEnv.LOGTO_API_RESOURCE;
+  const { response, data } = await call('GET', '/v1/me', {
+    auth: 'opaque-logto-access-token',
+    workerEnv: freeEnv,
+    fetcher: async (url, init) => {
+      assert.equal(url, `${ISSUER}/me`);
+      assert.equal(init.headers.Authorization, 'Bearer opaque-logto-access-token');
+      return new Response(JSON.stringify({
+        sub: 'free-tier-user',
+        email: 'free-tier-user@example.test',
+        email_verified: true,
+        name: 'Free Tier User',
+      }));
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(data.user.uid, 'free-tier-user');
+  assert.equal(data.user.role, 'student');
+});
+
+test('free-tier mode rejects opaque tokens rejected by Logto UserInfo', async () => {
+  const freeEnv = { ...env, LOGTO_AUTH_MODE: 'userinfo' };
+  delete freeEnv.LOGTO_API_RESOURCE;
+  const { response, data } = await call('GET', '/v1/me', {
+    auth: 'expired-logto-access-token',
+    workerEnv: freeEnv,
+    fetcher: async () => new Response('{}', { status: 401 }),
   });
   assert.equal(response.status, 401);
   assert.equal(data.error.code, 'unauthenticated');

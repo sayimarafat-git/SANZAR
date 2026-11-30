@@ -5,7 +5,7 @@
  *   DB                   D1 database
  *   LOGTO_ISSUER         Logto OIDC issuer (e.g. https://your-tenant.logto.app/oidc)
  *   LOGTO_JWKS_URL       Logto JWKS endpoint (e.g. https://your-tenant.logto.app/oidc/jwks)
- *   LOGTO_API_RESOURCE   Required API access-token audience (e.g. https://api.example.com)
+ *   LOGTO_AUTH_MODE      userinfo for opaque tokens, jwt for API-resource tokens
  *   SUPER_ADMIN_EMAILS   comma-separated verified emails promoted to super_admin
  *   ALLOWED_ORIGINS      comma-separated CORS origins
  *   APP_ENV              dev | staging | production
@@ -125,6 +125,44 @@ export async function verifyLogtoToken(
     emailVerified: payload.email_verified === true,
     name: typeof payload.name === 'string' ? payload.name : null,
     picture: typeof payload.picture === 'string' ? payload.picture : null,
+  };
+}
+
+/** Validates Logto's opaque OIDC access token through its UserInfo endpoint. */
+export async function verifyLogtoUserInfoToken(
+  token,
+  { issuer = DEFAULT_LOGTO_ISSUER } = {},
+  { fetcher = fetch } = {},
+) {
+  let response;
+  try {
+    response = await fetcher(`${String(issuer).replace(/\/+$/, '')}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new HttpError(503, 'unavailable', 'Could not verify sign-in token');
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new HttpError(401, 'unauthenticated', 'Invalid or expired token');
+  }
+  if (!response.ok) throw new HttpError(503, 'unavailable', 'Could not verify sign-in token');
+
+  let profile;
+  try {
+    profile = await response.json();
+  } catch {
+    throw new HttpError(503, 'unavailable', 'Sign-in provider returned an invalid response');
+  }
+  if (!profile || typeof profile.sub !== 'string' || !profile.sub || profile.sub.length > 128) {
+    throw new HttpError(401, 'unauthenticated', 'Invalid sign-in profile');
+  }
+
+  return {
+    uid: profile.sub,
+    email: typeof profile.email === 'string' ? profile.email : null,
+    emailVerified: profile.email_verified === true,
+    name: typeof profile.name === 'string' ? profile.name : null,
+    picture: typeof profile.picture === 'string' ? profile.picture : null,
   };
 }
 
@@ -620,11 +658,15 @@ export async function handle(req, env, opts = {}) {
   // Everything else requires a signed-in user.
   const auth = req.headers.get('authorization') || '';
   if (!auth.startsWith('Bearer ')) throw new HttpError(401, 'unauthenticated', 'Sign in required');
-  const claims = await verifyLogtoToken(auth.slice(7), {
-    issuer: env.LOGTO_ISSUER || DEFAULT_LOGTO_ISSUER,
-    jwksUrl: env.LOGTO_JWKS_URL || DEFAULT_LOGTO_JWKS_URL,
-    audience: env.LOGTO_API_RESOURCE || DEFAULT_LOGTO_AUDIENCES,
-  }, opts);
+  const token = auth.slice(7).trim();
+  const authMode = env.LOGTO_AUTH_MODE || (env.LOGTO_API_RESOURCE ? 'jwt' : 'userinfo');
+  const claims = authMode === 'userinfo'
+    ? await verifyLogtoUserInfoToken(token, { issuer: env.LOGTO_ISSUER || DEFAULT_LOGTO_ISSUER }, opts)
+    : await verifyLogtoToken(token, {
+      issuer: env.LOGTO_ISSUER || DEFAULT_LOGTO_ISSUER,
+      jwksUrl: env.LOGTO_JWKS_URL || DEFAULT_LOGTO_JWKS_URL,
+      audience: env.LOGTO_API_RESOURCE || DEFAULT_LOGTO_AUDIENCES,
+    }, opts);
 
   // Bootstrap: before migrations exist, only owners may run /v1/admin/migrate.
   if (path === '/v1/admin/migrate' && m === 'POST') {

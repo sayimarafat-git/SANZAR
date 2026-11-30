@@ -3,7 +3,7 @@ import { useLogto } from '@logto/react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
-import { getCallbackUrl, getPostSignOutUrl, LOGTO_API_RESOURCE } from './logto';
+import { getCallbackUrl, getPostSignOutUrl } from './logto';
 import { atLeast, type Role, type UserProfile } from './models';
 import {
   clearGuestProfileDirty,
@@ -199,16 +199,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const getApiAccessToken = async (forceRefresh = false): Promise<string | null> => {
-      if (!LOGTO_API_RESOURCE) {
-        throw new Error('Logto API resource is not configured');
-      }
       if (!forceRefresh) {
-        return (await getAccessToken(LOGTO_API_RESOURCE)) ?? null;
+        return (await getAccessToken()) ?? null;
       }
       if (!refreshInFlightRef.current) {
         refreshInFlightRef.current = (async () => {
           await clearAccessToken();
-          return (await getAccessToken(LOGTO_API_RESOURCE)) ?? null;
+          return (await getAccessToken()) ?? null;
         })().finally(() => {
           refreshInFlightRef.current = null;
         });
