@@ -14,7 +14,7 @@ let jwk;
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-async function token(uid = 'owner-user', email = OWNER, audience = AUDIENCE) {
+async function token(uid = 'owner-user', email = OWNER, audience = AUDIENCE, { emailVerified = true } = {}) {
   const seconds = Math.floor(Date.now() / 1000);
   const header = encode({ alg: 'ES384', kid: 'test-key' });
   const payload = encode({
@@ -22,7 +22,7 @@ async function token(uid = 'owner-user', email = OWNER, audience = AUDIENCE) {
     iss: ISSUER,
     sub: uid,
     email,
-    email_verified: true,
+    email_verified: emailVerified,
     name: 'Platform Owner',
     iat: seconds - 10,
     exp: seconds + 3600,
@@ -118,7 +118,7 @@ test('profile requires a valid API access token and bootstraps the owner private
   assert.equal(data.user.profile_visibility, 'private');
 
   const duplicate = await call('GET', '/v1/me', {
-    auth: await token('duplicate-account', OWNER.toUpperCase()),
+    auth: await token('duplicate-account', OWNER.toUpperCase(), AUDIENCE, { emailVerified: false }),
   });
   assert.equal(duplicate.response.status, 409);
   assert.equal(duplicate.data.error.code, 'email-already-in-use');
@@ -126,6 +126,28 @@ test('profile requires a valid API access token and bootstraps the owner private
     await env.DB.prepare('SELECT uid FROM users WHERE uid = ?').bind('duplicate-account').first(),
     null,
   );
+});
+
+test('verified sign-in re-links a pre-existing account by email and migrates child records', async () => {
+  await env.DB.prepare(`INSERT INTO attempts (id, uid, exam_id, status, questions_json, started_at, ends_at)
+    VALUES ('att_migrate_1', 'preserved-profile', 'exam_1', 'graded', '[]', 100, 200)`).run();
+  await env.DB.prepare(`INSERT INTO saved_vocabulary (id, user_id, source_language, target_language, word, created_at, updated_at)
+    VALUES ('voc_migrate_1', 'preserved-profile', 'zh', 'en', '你好', 100, 100)`).run();
+  await env.DB.prepare(`UPDATE users SET role = 'teacher' WHERE uid = 'preserved-profile'`).run();
+
+  const migratedToken = await token('logto-migrated-uid', 'PRESERVED@example.test', AUDIENCE, { emailVerified: true });
+  const { response, data } = await call('GET', '/v1/me', { auth: migratedToken });
+  assert.equal(response.status, 200);
+  assert.equal(data.user.uid, 'logto-migrated-uid');
+  assert.equal(data.user.display_name, 'Preserved profile');
+  assert.equal(data.user.role, 'teacher');
+  assert.equal(data.user.created_at, 100);
+
+  assert.equal(await env.DB.prepare('SELECT uid FROM users WHERE uid = ?').bind('preserved-profile').first(), null);
+  const att = await env.DB.prepare('SELECT uid FROM attempts WHERE id = ?').bind('att_migrate_1').first();
+  assert.equal(att.uid, 'logto-migrated-uid');
+  const voc = await env.DB.prepare('SELECT user_id FROM saved_vocabulary WHERE id = ?').bind('voc_migrate_1').first();
+  assert.equal(voc.user_id, 'logto-migrated-uid');
 });
 
 test('profile rejects a token issued for a client instead of the API resource', async () => {

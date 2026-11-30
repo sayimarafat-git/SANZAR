@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useLogto } from '@logto/react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider, ApiError } from './api-client';
+import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
 import { getCallbackUrl, getPostSignOutUrl } from './logto';
 import { atLeast, type Role, type UserProfile } from './models';
 import {
@@ -166,46 +166,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const ensureProfile = async (currentUser: AuthUser): Promise<UserProfile> => {
-    // Try to fetch an existing profile first
-    try {
-      const data = await apiRequest<{ user: UserProfile }>('/v1/me');
-      return data.user; // ✅ Profile exists
-    } catch (e) {
-      // If the backend says the profile is missing, create it
-      if (e instanceof ApiError && e.status === 404) {
-        const newProfile: Partial<UserProfile> = {
-          uid: currentUser.uid,
-          email: currentUser.email,
-          display_name:
-            currentUser.displayName ||
-            currentUser.email?.split('@')[0] ||
-            'Student',
-          role: 'student',
-          email_verified: currentUser.emailVerified,
-        };
-        const created = await apiRequest<{ user: UserProfile }>('/v1/me', {
-          method: 'POST',
-          bodyJson: newProfile,
-        });
-        return created.user;
-      }
-      // Conflict – email already exists; fetch again
-      if (e instanceof ApiError && e.status === 409) {
-        const retry = await apiRequest<{ user: UserProfile }>('/v1/me');
-        return retry.user;
-      }
-      // Propagate other errors
-      throw e;
-    }
-  };
+  const lastSyncRef = useRef<number>(0);
 
   const fetchProfile = async (currentUser: AuthUser) => {
+    const hadError = serverError !== null;
     setServerError(null);
     let loaded: UserProfile | null = null;
     try {
-      loaded = await ensureProfile(currentUser);
-      setProfile(loaded);
+      const data = await apiRequest<{ user: UserProfile }>('/v1/me');
+      loaded = data.user;
+      lastSyncRef.current = Date.now();
+      setProfile(data.user);
+      if (hadError) {
+        queryClient.invalidateQueries({ queryKey: ['catalog'] });
+      }
     } catch (e) {
       // Fallback to safe local profile on unexpected errors
       setProfile((prev) => prev ?? fallbackProfile(currentUser));
@@ -213,20 +187,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setProfileLoaded(true);
     }
-    await syncGuestCacheToAccount(currentUser, loaded);
+    if (loaded) {
+      await syncGuestCacheToAccount(currentUser, loaded);
+    }
   };
 
   useEffect(() => {
-    // Existing effect for authentication changes
-    // Set up a periodic profile refresh to keep permissions up‑to‑date.
-    const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+    if (!user) return;
+    // Periodic & tab-focus profile refresh to keep role/permissions up-to-date.
+    const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+    const FOCUS_DEBOUNCE_MS = 30 * 1000;
     const timerId = setInterval(() => {
-      if (user) {
-        // Silent refresh; ignore errors as they'll be handled in refreshProfile.
+      refreshProfile().catch(() => {});
+    }, REFRESH_INTERVAL_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncRef.current > FOCUS_DEBOUNCE_MS) {
         refreshProfile().catch(() => {});
       }
-    }, REFRESH_INTERVAL_MS);
-    return () => clearInterval(timerId);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(timerId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [user]);
 
   // Original effect handling Logto auth state changes

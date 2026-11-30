@@ -166,22 +166,116 @@ export async function verifyLogtoUserInfoToken(
   };
 }
 
+/**
+ * Atomically re-links an existing user row (e.g. from a previous auth provider)
+ * to a new verified Logto uid while preserving all profile fields, roles, and child records.
+ */
+async function migrateUserUid(env, oldUser, claims, isOwner, t) {
+  const oldUid = oldUser.uid;
+  const newUid = claims.uid;
+  const nextRole = isOwner ? 'super_admin' : oldUser.role;
+  const nextDisplayName = oldUser.display_name || (claims.name || (claims.email || 'Student').split('@')[0]).slice(0, 60);
+  const nextPhoto = oldUser.photo_url || claims.picture || null;
+  const tempEmail = `migrating+${oldUid}+${t}@invalid.local`;
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET email = ? WHERE uid = ?').bind(tempEmail, oldUid),
+    env.DB.prepare(`INSERT INTO users (
+      uid, email, display_name, role, level_id, locale, profile_visibility, photo_url,
+      grp, institution, blocked, created_at, last_seen_at, email_verified, updated_at, birth_year, settings_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+      newUid,
+      claims.email,
+      nextDisplayName,
+      nextRole,
+      oldUser.level_id ?? null,
+      oldUser.locale || 'bn',
+      oldUser.profile_visibility || 'private',
+      nextPhoto,
+      oldUser.grp ?? null,
+      oldUser.institution ?? null,
+      oldUser.blocked ? 1 : 0,
+      oldUser.created_at ?? t,
+      t,
+      1,
+      t,
+      oldUser.birth_year ?? null,
+      oldUser.settings_json ?? '{}',
+    ),
+    env.DB.prepare('UPDATE attempts SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE study_events SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE daily_stats SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE daily_subject_stats SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE completions SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE xp_ledger SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE achievements SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE notifications SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE group_members SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE posts SET author_uid = ? WHERE author_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE post_likes SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE poll_votes SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE comments SET author_uid = ? WHERE author_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE follows SET follower_uid = ? WHERE follower_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE follows SET followee_uid = ? WHERE followee_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE blocks SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE blocks SET blocked_uid = ? WHERE blocked_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE reports SET reporter_uid = ? WHERE reporter_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE reports SET resolved_by = ? WHERE resolved_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE sync_operations SET uid = ? WHERE uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE saved_vocabulary SET user_id = ? WHERE user_id = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE translation_history SET user_id = ? WHERE user_id = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE audit_logs SET actor_uid = ? WHERE actor_uid = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE announcements SET created_by = ? WHERE created_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE config SET updated_by = ? WHERE updated_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE resource_versions SET created_by = ? WHERE created_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE note_versions SET created_by = ? WHERE created_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE question_versions SET created_by = ? WHERE created_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('UPDATE dictionary_entries SET created_by = ? WHERE created_by = ?').bind(newUid, oldUid),
+    env.DB.prepare('DELETE FROM users WHERE uid = ?').bind(oldUid),
+  ]);
+  return env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(newUid).first();
+}
+
 /** Loads or creates the user row; promotes configured owner emails to super_admin. */
 async function loadUser(env, claims, execCtx = null) {
   const t = now();
+  const owners = String(env.SUPER_ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  const isOwner = claims.emailVerified && claims.email && owners.includes(claims.email.toLowerCase());
   let u = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(claims.uid).first();
-  if (claims.email && (!u || claims.email.toLowerCase() !== String(u.email || '').toLowerCase())) {
+
+  if (!u && claims.email) {
+    const existingByEmail = await env.DB.prepare(
+      'SELECT * FROM users WHERE lower(email) = lower(?) AND uid != ? LIMIT 1',
+    ).bind(claims.email, claims.uid).first();
+    if (existingByEmail) {
+      if (!claims.emailVerified) {
+        throw new HttpError(409, 'email-already-in-use', 'An account already exists for this email');
+      }
+      try {
+        return await migrateUserUid(env, existingByEmail, claims, isOwner, t);
+      } catch (e) {
+        const raced = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(claims.uid).first();
+        if (raced) return raced;
+        throw e;
+      }
+    }
+  } else if (u && claims.email && claims.email.toLowerCase() !== String(u.email || '').toLowerCase()) {
     const duplicate = await env.DB.prepare(
       'SELECT uid FROM users WHERE lower(email) = lower(?) AND uid != ? LIMIT 1',
     ).bind(claims.email, claims.uid).first();
     if (duplicate) throw new HttpError(409, 'email-already-in-use', 'An account already exists for this email');
   }
-  const owners = String(env.SUPER_ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-  const isOwner = claims.emailVerified && claims.email && owners.includes(claims.email.toLowerCase());
+
   if (!u) {
-    await env.DB.prepare(`INSERT INTO users (uid, email, email_verified, display_name, photo_url, role, profile_visibility, created_at, updated_at, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'private', ?, ?, ?)`).bind(claims.uid, claims.email, claims.emailVerified ? 1 : 0,
-      (claims.name || (claims.email || 'Student').split('@')[0]).slice(0, 60), claims.picture, isOwner ? 'super_admin' : 'student', t, t, t).run();
+    try {
+      await env.DB.prepare(`INSERT INTO users (uid, email, email_verified, display_name, photo_url, role, profile_visibility, created_at, updated_at, last_seen_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'private', ?, ?, ?)`).bind(claims.uid, claims.email, claims.emailVerified ? 1 : 0,
+        (claims.name || (claims.email || 'Student').split('@')[0]).slice(0, 60), claims.picture, isOwner ? 'super_admin' : 'student', t, t, t).run();
+    } catch (e) {
+      const raced = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(claims.uid).first();
+      if (raced) return raced;
+      throw e;
+    }
     u = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(claims.uid).first();
   } else {
     const patch = [];
