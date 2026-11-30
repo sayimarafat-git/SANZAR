@@ -183,6 +183,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    // Existing effect for authentication changes
+    // Set up a periodic profile refresh to keep permissions up‑to‑date.
+    const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+    const timerId = setInterval(() => {
+      if (user) {
+        // Silent refresh; ignore errors as they'll be handled in refreshProfile.
+        refreshProfile().catch(() => {});
+      }
+    }, REFRESH_INTERVAL_MS);
+    return () => clearInterval(timerId);
+  }, [user]);
+
+  // Original effect handling Logto auth state changes
+  useEffect(() => {
     if (logtoLoading) {
       setLoading(true);
       return;
