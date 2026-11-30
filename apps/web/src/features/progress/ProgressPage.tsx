@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../lib/auth-context';
 import { useFocusTimer } from '../../lib/focus-timer-context';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, useSettings } from '../../lib/settings-context';
-import { apiRequest, fetchCatalogWithCache } from '../../lib/api-client';
+import { apiRequest, fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { colorForSubject, localizedName } from '../../lib/i18n';
 import type { LeaderEntry, ProgressData } from '../../lib/models';
 import { LoadingState, mmss, useToast } from '../../components/SanzarUI';
@@ -77,7 +77,7 @@ export const ProgressPage: React.FC = () => {
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
     retry: false,
   });
 

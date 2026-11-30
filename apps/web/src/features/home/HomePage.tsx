@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, useSettings } from '../../lib/settings-context';
-import { apiRequest, fetchCatalogWithCache } from '../../lib/api-client';
+import { apiRequest, fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { localizedName } from '../../lib/i18n';
 import { LEVELS, type ProgressData } from '../../lib/models';
 import { BookCover, BrandMark, LoadingState, useToast } from '../../components/SanzarUI';
@@ -36,7 +36,7 @@ export const HomePage: React.FC = () => {
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
     retry: false,
   });
 

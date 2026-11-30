@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useLogto } from '@logto/react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
+import { apiRequest, clearCachedCatalog, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
 import { getCallbackUrl, getPostSignOutUrl } from './logto';
 import { atLeast, type Role, type UserProfile } from './models';
 import {
@@ -260,10 +260,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         setUser(currentUser);
         setGuestMode(false);
-        const cachedCatalog = readCachedCatalog();
-        if (cachedCatalog && !queryClient.getQueryData(['catalog'])) {
-          queryClient.setQueryData(['catalog'], cachedCatalog, { updatedAt: 0 });
-        }
+        void readCachedCatalog().then((cachedCatalog) => {
+          if (!cancelled && cachedCatalog && !queryClient.getQueryData(['catalog'])) {
+            queryClient.setQueryData(['catalog'], cachedCatalog, { updatedAt: 0 });
+          }
+        });
         setProfileLoaded(false);
         setProfile((prev) => (prev?.uid === currentUser.uid ? prev : fallbackProfile(currentUser)));
         setLoading(false);
@@ -300,6 +301,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     setAuthTokenProvider(null);
     queryClient.removeQueries({ queryKey: ['catalog'] });
+    await clearCachedCatalog().catch(() => {});
     setProfile(null);
     setProfileLoaded(false);
     setServerError(null);

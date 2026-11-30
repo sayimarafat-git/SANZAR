@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
-import { API_BASE, apiRequest, fetchCatalogWithCache } from '../../lib/api-client';
+import { API_BASE, apiRequest, fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { colorForSubject } from '../../lib/i18n';
 import { useStudyTracker } from '../../lib/study-tracker';
 import {
@@ -177,7 +177,7 @@ export const LearnPage: React.FC<{ mode: 'book' | 'chapter' | 'resource' | 'root
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
   });
 
   const progQuery = useQuery({

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronRight, X } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
-import { fetchCatalogWithCache } from '../../lib/api-client';
+import { fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { colorForSubject, localizedName } from '../../lib/i18n';
 import { LEVELS } from '../../lib/models';
 import { BookCover, LoadingState } from '../../components/SanzarUI';
@@ -21,7 +21,7 @@ export const LibraryPage: React.FC = () => {
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
     retry: false,
   });
 

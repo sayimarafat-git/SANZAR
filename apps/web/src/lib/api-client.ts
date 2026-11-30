@@ -168,26 +168,148 @@ export async function apiUploadBytes<T = any>(
   return data as T;
 }
 
-const K_CAT = 'sanzar.catalog.body';
-const K_ETAG = 'sanzar.catalog.etag';
+// ---------------------------------------------------------------------------
+// Catalog cache
+// - In-memory copy: decoded once per session, reused by every page.
+// - IndexedDB copy: async, non-blocking persistence for offline / fast startup.
+// (Previously localStorage + JSON.parse, which blocked the main thread.)
+// ---------------------------------------------------------------------------
 
-export function readCachedCatalog(): { catalog: Catalog; offline: boolean } | null {
+/** How long React Query treats the catalog as fresh (fewer server requests). */
+export const CATALOG_STALE_MS = 10 * 60 * 1000;
+
+const LEGACY_K_CAT = 'sanzar.catalog.body';
+const LEGACY_K_ETAG = 'sanzar.catalog.etag';
+const IDB_NAME = 'sanzar-cache';
+const IDB_STORE = 'kv';
+const IDB_KEY = 'catalog';
+
+interface StoredCatalog {
+  catalog: Catalog;
+  etag: string | null;
+}
+
+let memCatalog: StoredCatalog | null = null;
+let loadPromise: Promise<StoredCatalog | null> | null = null;
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openCacheDb(): Promise<IDBDatabase | null> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return dbPromise;
+}
+
+async function idbGet<T>(key: string): Promise<T | null> {
+  const db = await openCacheDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve((req.result as T) ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSet(key: string, value: unknown): Promise<void> {
+  const db = await openCacheDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function idbDelete(key: string): Promise<void> {
+  const db = await openCacheDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** One-time migration of the old localStorage cache, then frees localStorage. */
+function takeLegacyCatalog(): StoredCatalog | null {
   try {
-    const cachedRaw = localStorage.getItem(K_CAT);
-    if (!cachedRaw) return null;
-    const catalog = JSON.parse(cachedRaw) as Catalog;
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    return { catalog, offline };
+    const raw = localStorage.getItem(LEGACY_K_CAT);
+    const etag = localStorage.getItem(LEGACY_K_ETAG);
+    localStorage.removeItem(LEGACY_K_CAT);
+    localStorage.removeItem(LEGACY_K_ETAG);
+    if (!raw) return null;
+    return { catalog: JSON.parse(raw) as Catalog, etag };
   } catch {
     return null;
   }
 }
 
+function loadStoredCatalog(): Promise<StoredCatalog | null> {
+  if (memCatalog) return Promise.resolve(memCatalog);
+  if (loadPromise) return loadPromise;
+  loadPromise = (async () => {
+    let stored = await idbGet<StoredCatalog>(IDB_KEY);
+    if (!stored) {
+      stored = takeLegacyCatalog();
+      if (stored) void idbSet(IDB_KEY, stored);
+    }
+    if (stored && !memCatalog) memCatalog = stored;
+    return memCatalog;
+  })().finally(() => {
+    loadPromise = null;
+  });
+  return loadPromise;
+}
+
+function saveCatalog(catalog: Catalog, etag: string | null) {
+  memCatalog = { catalog, etag };
+  void idbSet(IDB_KEY, memCatalog);
+}
+
+/** Clears cached catalog (memory + IndexedDB), e.g. on sign-out. */
+export async function clearCachedCatalog(): Promise<void> {
+  memCatalog = null;
+  await idbDelete(IDB_KEY);
+}
+
+const isActuallyOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+export async function readCachedCatalog(): Promise<{ catalog: Catalog; offline: boolean } | null> {
+  const stored = await loadStoredCatalog();
+  return stored ? { catalog: stored.catalog, offline: isActuallyOffline() } : null;
+}
+
 export async function fetchCatalogWithCache(): Promise<{ catalog: Catalog; offline: boolean }> {
-  const cachedEntry = readCachedCatalog();
-  const cached = cachedEntry?.catalog ?? null;
-  const etag = cached ? localStorage.getItem(K_ETAG) : null;
-  const isActuallyOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const stored = await loadStoredCatalog();
+  const cached = stored?.catalog ?? null;
+  const etag = stored?.etag ?? null;
 
   let token = await getAuthToken();
   for (let i = 0; !token && i < 4; i++) {
@@ -212,7 +334,7 @@ export async function fetchCatalogWithCache(): Promise<{ catalog: Catalog; offli
     }
     if (!requestToken) throw new ApiError(401, 'unauthenticated', 'Sign in required');
     const headers: Record<string, string> = { Authorization: `Bearer ${requestToken}` };
-    if (etag) headers['If-None-Match'] = etag;
+    if (etag && cached) headers['If-None-Match'] = etag;
     const res = await fetchWithTimeout(`${API_BASE}/v1/catalog`, { headers });
     if (res.status === 401 && !forceRefresh && hasAuthTokenProvider()) {
       return attemptFetch(true);
@@ -224,11 +346,8 @@ export async function fetchCatalogWithCache(): Promise<{ catalog: Catalog; offli
       const err = await res.json().catch(() => ({}));
       throw new ApiError(res.status, err?.error?.code || 'http', err?.error?.message || 'Catalog failed');
     }
-    const text = await res.text();
-    const parsed = JSON.parse(text) as Catalog;
-    localStorage.setItem(K_CAT, text);
-    const nextEtag = res.headers.get('etag');
-    if (nextEtag) localStorage.setItem(K_ETAG, nextEtag);
+    const parsed = (await res.json()) as Catalog;
+    saveCatalog(parsed, res.headers.get('etag'));
     return { catalog: parsed, offline: false };
   };
 

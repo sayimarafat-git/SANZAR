@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
-import { apiRequest, errorText, fetchCatalogWithCache } from '../../lib/api-client';
+import { apiRequest, errorText, fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { colorForSubject } from '../../lib/i18n';
 import { useStudyTracker } from '../../lib/study-tracker';
 import { buildQuizFlashcardsFromReview, upsertStudyFlashcards } from '../../lib/study-flashcards';
@@ -40,7 +40,7 @@ const ExamsList: React.FC = () => {
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
     retry: false,
   });
 

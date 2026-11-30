@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
 import { useSettings, type ThemeMode } from '../../lib/settings-context';
-import { apiRequest, errorText, fetchCatalogWithCache } from '../../lib/api-client';
+import { apiRequest, errorText, fetchCatalogWithCache, CATALOG_STALE_MS } from '../../lib/api-client';
 import { localizedName, type Lang } from '../../lib/i18n';
 import { LEVELS, type AppNotification } from '../../lib/models';
 import { useToast } from '../../components/SanzarUI';
@@ -31,7 +31,7 @@ export const ProfilePage: React.FC = () => {
     queryKey: ['catalog'],
     queryFn: fetchCatalogWithCache,
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: CATALOG_STALE_MS,
     retry: false,
   });
 
