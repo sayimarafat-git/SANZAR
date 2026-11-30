@@ -214,20 +214,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfileLoaded(true);
     }
     await syncGuestCacheToAccount(currentUser, loaded);
-  }; {
-    let loaded: UserProfile | null = null;
-    setServerError(null);
-    try {
-      const data = await apiRequest<{ user: UserProfile }>('/v1/me');
-      loaded = data.user;
-      setProfile(data.user);
-    } catch (e) {
-      setProfile((prev) => prev ?? fallbackProfile(currentUser));
-      setServerError(errorText(e));
-    } finally {
-      setProfileLoaded(true);
-    }
-    await syncGuestCacheToAccount(currentUser, loaded);
   };
 
   useEffect(() => {
