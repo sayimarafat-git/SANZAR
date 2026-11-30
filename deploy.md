@@ -24,8 +24,9 @@
 
 3. **Cloudflare Worker Configuration**
    - Ensure the following variables are set as **GitHub repository secrets** (Settings → Secrets → Actions):
-     - `WRANGLER_API_TOKEN` – Cloudflare API token with Workers permissions.
-     - `WRANGLER_ACCOUNT_ID` – your Cloudflare account ID.
+     - `CLOUDFLARE_API_TOKEN` (or `WRANGLER_API_TOKEN`) – Cloudflare API token with Workers permissions.
+     - `CLOUDFLARE_ACCOUNT_ID` (or `WRANGLER_ACCOUNT_ID`) – your Cloudflare account ID.
+     - The workflow fails visibly if the token or account ID is missing; it does not report a skipped deployment as successful.
    - The deployment workflow generates `apps/api/wrangler.toml` from `apps/api/wrangler.example.toml`.
      It requires `API_CUSTOM_DOMAIN`, `D1_DATABASE_ID`, `LOGTO_ISSUER`, `LOGTO_JWKS_URL`,
      `ALLOWED_ORIGINS`, and `RELEASE_REPO` as GitHub repository secrets.
