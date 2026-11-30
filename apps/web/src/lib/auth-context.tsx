@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useLogto } from '@logto/react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
+import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider, ApiError } from './api-client';
 import { getCallbackUrl, getPostSignOutUrl } from './logto';
 import { atLeast, type Role, type UserProfile } from './models';
 import {
@@ -166,7 +166,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const ensureProfile = async (currentUser: AuthUser): Promise<UserProfile> => {
+    // Try to fetch an existing profile first
+    try {
+      const data = await apiRequest<{ user: UserProfile }>('/v1/me');
+      return data.user; // ✅ Profile exists
+    } catch (e) {
+      // If the backend says the profile is missing, create it
+      if (e instanceof ApiError && e.status === 404) {
+        const newProfile: Partial<UserProfile> = {
+          uid: currentUser.uid,
+          email: currentUser.email,
+          display_name:
+            currentUser.displayName ||
+            currentUser.email?.split('@')[0] ||
+            'Student',
+          role: 'student',
+          email_verified: currentUser.emailVerified,
+        };
+        const created = await apiRequest<{ user: UserProfile }>('/v1/me', {
+          method: 'POST',
+          bodyJson: newProfile,
+        });
+        return created.user;
+      }
+      // Conflict – email already exists; fetch again
+      if (e instanceof ApiError && e.status === 409) {
+        const retry = await apiRequest<{ user: UserProfile }>('/v1/me');
+        return retry.user;
+      }
+      // Propagate other errors
+      throw e;
+    }
+  };
+
   const fetchProfile = async (currentUser: AuthUser) => {
+    setServerError(null);
+    let loaded: UserProfile | null = null;
+    try {
+      loaded = await ensureProfile(currentUser);
+      setProfile(loaded);
+    } catch (e) {
+      // Fallback to safe local profile on unexpected errors
+      setProfile((prev) => prev ?? fallbackProfile(currentUser));
+      setServerError(errorText(e));
+    } finally {
+      setProfileLoaded(true);
+    }
+    await syncGuestCacheToAccount(currentUser, loaded);
+  }; {
     let loaded: UserProfile | null = null;
     setServerError(null);
     try {
