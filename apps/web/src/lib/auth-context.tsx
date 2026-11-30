@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLogto } from '@logto/react';
-import { apiRequest, setAuthTokenProvider } from './api-client';
-import { getCallbackUrl, getPostSignOutUrl } from './logto';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { apiRequest, errorText, readCachedCatalog, setAuthTokenProvider } from './api-client';
+import { getCallbackUrl, getPostSignOutUrl, LOGTO_API_RESOURCE } from './logto';
 import { atLeast, type Role, type UserProfile } from './models';
 import {
   clearGuestProfileDirty,
@@ -31,6 +33,7 @@ interface AuthContextType {
   profileLoaded: boolean;
   loading: boolean;
   authError: string | null;
+  serverError: string | null;
   isAdmin: boolean;
   isStaff: boolean;
   guestMode: boolean;
@@ -52,6 +55,7 @@ const AuthContext = createContext<AuthContextType>({
   profileLoaded: false,
   loading: true,
   authError: null,
+  serverError: null,
   isAdmin: false,
   isStaff: false,
   guestMode: false,
@@ -67,21 +71,26 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
   const {
     isAuthenticated,
     isLoading: logtoLoading,
     error: logtoError,
-    getIdToken,
+    getAccessToken,
+    clearAccessToken,
     getIdTokenClaims,
     signIn: logtoSignIn,
     signOut: logtoSignOut,
   } = useLogto();
+
+  const refreshInFlightRef = useRef<Promise<string | null> | null>(null);
 
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [guestMode, setGuestModeState] = useState(() => localStorage.getItem('sanzar.guest') === '1');
 
   const setGuestMode = (v: boolean) => {
@@ -114,20 +123,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const syncGuestCacheToAccount = async (currentUser: AuthUser, serverProfile: UserProfile | null) => {
-    // 1. Migrate & sync guest dictionary saved words + translation history
+    // Migrate guest records, then always flush pending account records and fetch server changes.
     try {
-      const migrated = await migrateGuestDictionaryToUser(currentUser.uid);
-      if (migrated.savedCount > 0) {
-        void syncSavedVocabulary(currentUser.uid);
-      }
-      if (migrated.historyCount > 0) {
-        void syncTranslationHistory(currentUser.uid);
-      }
-    } catch {
-      // Non-fatal
+      await migrateGuestDictionaryToUser(currentUser.uid);
+      await Promise.all([
+        syncSavedVocabulary(currentUser.uid),
+        syncTranslationHistory(currentUser.uid),
+      ]);
+    } catch (e) {
+      setServerError(errorText(e));
     }
 
-    // 2. Sync customized dummy guest profile fields to the signed-in account if not already set
+    // Sync customized guest profile fields to the account if not already set.
     try {
       const cached = loadGuestProfile();
       if (!cached.dirty) return;
@@ -154,19 +161,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       clearGuestProfileDirty();
       setGuestProfile(loadGuestProfile());
-    } catch {
-      // Non-fatal; stays cached locally
+    } catch (e) {
+      setServerError(errorText(e));
     }
   };
 
   const fetchProfile = async (currentUser: AuthUser) => {
     let loaded: UserProfile | null = null;
+    setServerError(null);
     try {
       const data = await apiRequest<{ user: UserProfile }>('/v1/me');
       loaded = data.user;
       setProfile(data.user);
-    } catch {
+    } catch (e) {
       setProfile((prev) => prev ?? fallbackProfile(currentUser));
+      setServerError(errorText(e));
     } finally {
       setProfileLoaded(true);
     }
@@ -184,14 +193,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       setProfile(null);
       setProfileLoaded(false);
+      setServerError(null);
       setLoading(false);
       return;
     }
 
-    setAuthTokenProvider(async () => {
-      const token = await getIdToken();
-      return token ?? null;
-    });
+    const getApiAccessToken = async (forceRefresh = false): Promise<string | null> => {
+      if (!LOGTO_API_RESOURCE) {
+        throw new Error('Logto API resource is not configured');
+      }
+      if (!forceRefresh) {
+        return (await getAccessToken(LOGTO_API_RESOURCE)) ?? null;
+      }
+      if (!refreshInFlightRef.current) {
+        refreshInFlightRef.current = (async () => {
+          await clearAccessToken();
+          return (await getAccessToken(LOGTO_API_RESOURCE)) ?? null;
+        })().finally(() => {
+          refreshInFlightRef.current = null;
+        });
+      }
+      return refreshInFlightRef.current;
+    };
+
+    setAuthTokenProvider(getApiAccessToken);
 
     let cancelled = false;
     (async () => {
@@ -207,6 +232,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         setUser(currentUser);
         setGuestMode(false);
+        const cachedCatalog = readCachedCatalog();
+        if (cachedCatalog && !queryClient.getQueryData(['catalog'])) {
+          queryClient.setQueryData(['catalog'], cachedCatalog, { updatedAt: 0 });
+        }
         setProfileLoaded(false);
         setProfile((prev) => (prev?.uid === currentUser.uid ? prev : fallbackProfile(currentUser)));
         setLoading(false);
@@ -242,8 +271,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     setAuthTokenProvider(null);
+    queryClient.removeQueries({ queryKey: ['catalog'] });
     setProfile(null);
     setProfileLoaded(false);
+    setServerError(null);
     setGuestMode(false);
     await logtoSignOut(getPostSignOutUrl());
   };
@@ -266,6 +297,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profileLoaded,
         loading,
         authError: logtoError?.message ?? null,
+        serverError,
         isAdmin,
         isStaff,
         guestMode,

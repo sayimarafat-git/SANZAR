@@ -5,13 +5,13 @@
  *   DB                   D1 database
  *   LOGTO_ISSUER         Logto OIDC issuer (e.g. https://your-tenant.logto.app/oidc)
  *   LOGTO_JWKS_URL       Logto JWKS endpoint (e.g. https://your-tenant.logto.app/oidc/jwks)
- *   LOGTO_API_RESOURCE   Expected JWT audience (e.g. https://api.example.com)
+ *   LOGTO_API_RESOURCE   Required API access-token audience (e.g. https://api.example.com)
  *   SUPER_ADMIN_EMAILS   comma-separated verified emails promoted to super_admin
  *   ALLOWED_ORIGINS      comma-separated CORS origins
  *   APP_ENV              dev | staging | production
  *
  * Security model: every request except /v1/health and /v1/public/* needs a
- * valid Logto OIDC JWT access token. Roles are stored server-side in users.role and
+ * valid Logto API access token. Roles are stored server-side in users.role and
  * checked here — the client can never grant itself permissions.
  */
 import { MIGRATIONS } from './schema.js';
@@ -58,6 +58,7 @@ export function splitSql(sql) {
 
 /* ============================== auth ============================== */
 let jwkCache = { url: null, keys: null, exp: 0 };
+const cryptoKeyCache = new Map();
 async function getJwks(fetcher, jwksUrl) {
   if (jwkCache.keys && jwkCache.url === jwksUrl && jwkCache.exp > now()) return jwkCache.keys;
   const res = await fetcher(jwksUrl);
@@ -65,9 +66,10 @@ async function getJwks(fetcher, jwksUrl) {
   const maxAge = Number((res.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
   const { keys } = await res.json();
   jwkCache = { url: jwksUrl, keys, exp: now() + Math.min(maxAge, 21600) * 1000 };
+  cryptoKeyCache.clear();
   return keys;
 }
-export function _resetJwkCache() { jwkCache = { url: null, keys: null, exp: 0 }; }
+export function _resetJwkCache() { jwkCache = { url: null, keys: null, exp: 0 }; cryptoKeyCache.clear(); }
 
 const ALG_PARAMS = {
   ES384: { importAlg: { name: 'ECDSA', namedCurve: 'P-384' }, verifyAlg: { name: 'ECDSA', hash: 'SHA-384' } },
@@ -75,7 +77,7 @@ const ALG_PARAMS = {
   RS256: { importAlg: { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, verifyAlg: { name: 'RSASSA-PKCS1-v1_5' } },
 };
 
-/** Verifies a Logto OIDC JWT (ID token or access token, ES384 / ES256 / RS256) via JWKS. */
+/** Verifies a Logto API access token (ES384 / ES256 / RS256) via JWKS. */
 export async function verifyLogtoToken(
   token,
   { issuer = DEFAULT_LOGTO_ISSUER, jwksUrl = DEFAULT_LOGTO_JWKS_URL, audience = DEFAULT_LOGTO_AUDIENCES } = {},
@@ -95,10 +97,15 @@ export async function verifyLogtoToken(
     jwk = keys.find((k) => k.kid === header.kid);
   }
   if (!jwk) throw new HttpError(401, 'unauthenticated', 'Unknown signing key');
-  const keyData = jwk.kty === 'EC'
-    ? { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true }
-    : { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: header.alg, ext: true };
-  const key = await crypto.subtle.importKey('jwk', keyData, algSpec.importAlg, false, ['verify']);
+  const cacheKey = `${jwksUrl}:${header.alg}:${header.kid}`;
+  let key = cryptoKeyCache.get(cacheKey);
+  if (!key) {
+    const keyData = jwk.kty === 'EC'
+      ? { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true }
+      : { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: header.alg, ext: true };
+    key = await crypto.subtle.importKey('jwk', keyData, algSpec.importAlg, false, ['verify']);
+    cryptoKeyCache.set(cacheKey, key);
+  }
   const ok = await crypto.subtle.verify(algSpec.verifyAlg, key, b64urlToBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
   if (!ok) throw new HttpError(401, 'unauthenticated', 'Invalid token signature');
   const skew = 300;
@@ -122,7 +129,7 @@ export async function verifyLogtoToken(
 }
 
 /** Loads or creates the user row; promotes configured owner emails to super_admin. */
-async function loadUser(env, claims) {
+async function loadUser(env, claims, execCtx = null) {
   const t = now();
   let u = await env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(claims.uid).first();
   if (claims.email && (!u || claims.email.toLowerCase() !== String(u.email || '').toLowerCase())) {
@@ -145,11 +152,19 @@ async function loadUser(env, claims) {
     if (claims.email && claims.email !== u.email) patch.push(['email', claims.email]);
     if (!u.last_seen_at || t - u.last_seen_at > 5 * 60_000) patch.push(['last_seen_at', t]);
     if (patch.length) {
-      try {
-        await env.DB.prepare(`UPDATE users SET ${patch.map(([k]) => `${k} = ?`).join(', ')} WHERE uid = ?`).bind(...patch.map(([, v]) => v), u.uid).run();
-        for (const [k, v] of patch) u[k] = v;
-      } catch (e) {
-        console.warn('Non-fatal user metadata update failed:', e?.message || e);
+      const onlyLastSeen = patch.length === 1 && patch[0][0] === 'last_seen_at';
+      const runUpdate = async () => {
+        try {
+          await env.DB.prepare(`UPDATE users SET ${patch.map(([k]) => `${k} = ?`).join(', ')} WHERE uid = ?`).bind(...patch.map(([, v]) => v), u.uid).run();
+        } catch (e) {
+          console.warn('Non-fatal user metadata update failed:', e?.message || e);
+        }
+      };
+      for (const [k, v] of patch) u[k] = v;
+      if (onlyLastSeen && execCtx && typeof execCtx.waitUntil === 'function') {
+        execCtx.waitUntil(runUpdate());
+      } else {
+        await runUpdate();
       }
     }
   }
@@ -162,6 +177,25 @@ export function requireRole(user, role) {
 }
 
 /* ============================== rate limiting ============================== */
+const memRateBuckets = new Map();
+function memoryRateLimit(key, [limit, windowSec]) {
+  const t = now();
+  const windowStart = Math.floor(t / (windowSec * 1000)) * windowSec * 1000;
+  if (memRateBuckets.size > 5000) {
+    for (const [k, v] of memRateBuckets) {
+      if (v.windowStart < windowStart) memRateBuckets.delete(k);
+    }
+  }
+  const cur = memRateBuckets.get(key);
+  const count = cur && cur.windowStart === windowStart ? cur.count + 1 : 1;
+  memRateBuckets.set(key, { windowStart, count });
+  if (count > limit) {
+    const retry = Math.ceil((windowStart + windowSec * 1000 - t) / 1000);
+    const e = new HttpError(429, 'resource-exhausted', 'Too many requests. Please slow down.');
+    e.retryAfter = retry;
+    throw e;
+  }
+}
 export async function rateLimit(env, key, [limit, windowSec]) {
   const t = now();
   const windowStart = Math.floor(t / (windowSec * 1000)) * windowSec * 1000;
@@ -255,8 +289,23 @@ export async function getConfig(env) {
   return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value_json)]));
 }
 
-/** Full catalog in one response, with an ETag so unchanged catalogs cost one tiny request. */
+/** Full catalog in one response, with short-TTL isolate cache + ETag so unchanged catalogs cost zero D1 reads. */
+const CATALOG_TTL_MS = 30_000;
+const catalogCache = new WeakMap();
+
+export function invalidateCatalogCache(env) {
+  if (env?.DB) catalogCache.delete(env.DB);
+}
+
 async function catalog(env, req) {
+  const cached = env?.DB ? catalogCache.get(env.DB) : null;
+  if (cached && cached.expiresAt > now()) {
+    if (req.headers.get('if-none-match') === cached.etag) {
+      return new Response(null, { status: 304, headers: { etag: cached.etag, 'cache-control': 'private, no-cache' } });
+    }
+    return new Response(cached.text, { headers: { 'content-type': 'application/json; charset=utf-8', etag: cached.etag, 'cache-control': 'private, no-cache' } });
+  }
+
   const [levels, subjects, books, bookLevels, chapters, resources, versions, videos, notes, qaRows, questions, exams, ann, cfg] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM levels ORDER BY sort'),
     env.DB.prepare('SELECT * FROM subjects ORDER BY sort'),
@@ -271,7 +320,7 @@ async function catalog(env, req) {
     env.DB.prepare("SELECT chapter_id, COUNT(*) AS n FROM questions WHERE status = 'published' GROUP BY chapter_id"),
     env.DB.prepare("SELECT id, title, type, book_id, chapter_id, level_id, time_zone, duration_sec, question_count, pass_pct, xp_reward, opens_at, closes_at FROM exams WHERE status = 'published'"),
     env.DB.prepare('SELECT * FROM announcements WHERE expires_at IS NULL OR expires_at > ? ORDER BY created_at DESC LIMIT 30').bind(now()),
-    env.DB.prepare('SELECT key, value_json FROM config'),
+    env.DB.prepare("SELECT key, value_json FROM config WHERE key != 'focus_sound'"),
   ]);
   const url = Object.fromEntries(versions.results.map((v) => [v.resource_id, v.url]));
   const vids = Object.fromEntries(videos.results.map((v) => [v.id, v]));
@@ -312,7 +361,8 @@ async function catalog(env, req) {
   const text = JSON.stringify(data);
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   const etag = `"${[...new Uint8Array(hash)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
-  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } });
+  if (env?.DB) catalogCache.set(env.DB, { text, etag, expiresAt: now() + CATALOG_TTL_MS });
+  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag, 'cache-control': 'private, no-cache' } });
   return new Response(text, { headers: { 'content-type': 'application/json; charset=utf-8', etag, 'cache-control': 'private, no-cache' } });
 }
 
@@ -573,7 +623,7 @@ export async function handle(req, env, opts = {}) {
   const claims = await verifyLogtoToken(auth.slice(7), {
     issuer: env.LOGTO_ISSUER || DEFAULT_LOGTO_ISSUER,
     jwksUrl: env.LOGTO_JWKS_URL || DEFAULT_LOGTO_JWKS_URL,
-    audience: env.LOGTO_ALLOWED_AUDIENCES || env.LOGTO_API_RESOURCE || DEFAULT_LOGTO_AUDIENCES,
+    audience: env.LOGTO_API_RESOURCE || DEFAULT_LOGTO_AUDIENCES,
   }, opts);
 
   // Bootstrap: before migrations exist, only owners may run /v1/admin/migrate.
@@ -586,10 +636,16 @@ export async function handle(req, env, opts = {}) {
     return json(res);
   }
 
-  ctx.user = await loadUser(env, claims);
+  ctx.user = await loadUser(env, claims, opts.execCtx || null);
   const isWrite = m !== 'GET';
   const isAdminPath = path.startsWith('/v1/admin/');
-  await rateLimit(env, `u:${ctx.user.uid}:${isAdminPath ? 'a' : isWrite ? 'w' : 'r'}`, isAdminPath ? RATE.admin : isWrite ? RATE.write : RATE.default);
+  const rateKey = `u:${ctx.user.uid}:${isAdminPath ? 'a' : isWrite ? 'w' : 'r'}`;
+  const rateSpec = isAdminPath ? RATE.admin : isWrite ? RATE.write : RATE.default;
+  if (isWrite) {
+    await rateLimit(env, rateKey, rateSpec);
+  } else {
+    memoryRateLimit(rateKey, rateSpec);
+  }
   if (ctx.user.blocked && isWrite) throw new HttpError(403, 'permission-denied', 'Your account has been restricted by the admin');
 
   let mm;
@@ -603,10 +659,17 @@ export async function handle(req, env, opts = {}) {
   if (path === '/v1/admin/users' && m === 'GET') return json(await listUsers(env, ctx, normUrl));
   if ((mm = path.match(/^\/v1\/admin\/users\/([\w-]{1,128})\/role$/)) && m === 'PUT') return json(await setRole(env, ctx, mm[1], (await body(req, 1000)).role));
   if ((mm = path.match(/^\/v1\/admin\/users\/([\w-]{1,128})\/block$/)) && m === 'PUT') return json(await setBlocked(env, ctx, mm[1], (await body(req, 1000)).blocked));
-  if ((mm = path.match(/^\/v1\/admin\/config\/([\w.-]{1,40})$/)) && m === 'PUT') return json(await putConfig(env, ctx, mm[1], (await body(req, mm[1] === 'focus_sound' ? 2_100_000 : 60_000)).value));
+  if ((mm = path.match(/^\/v1\/admin\/config\/([\w.-]{1,40})$/)) && m === 'PUT') {
+    const res = await putConfig(env, ctx, mm[1], (await body(req, mm[1] === 'focus_sound' ? 2_100_000 : 60_000)).value);
+    invalidateCatalogCache(env);
+    return json(res);
+  }
   if (path === '/v1/admin/audit' && m === 'GET') return json(await auditList(env, ctx, normUrl));
   const featured = (await routeDictionaryAuth(req, env, ctx, normUrl)) || (await routeFeatures(req, env, ctx, normUrl)) || (await routeAdmin(req, env, ctx, normUrl));
-  if (featured) return featured;
+  if (featured) {
+    if (isAdminPath && isWrite) invalidateCatalogCache(env);
+    return featured;
+  }
 
   throw new HttpError(404, 'not-found', 'No such endpoint');
 }
@@ -616,7 +679,7 @@ export default {
     const headers = cors(env, req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     try {
-      const res = await handle(req, env, opts);
+      const res = await handle(req, env, { ...(opts || {}), execCtx });
       for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
       return res;
     } catch (e) {

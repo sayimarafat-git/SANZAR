@@ -311,20 +311,16 @@ const directCache = new Map<string, ExtractedThumbnail>();
 export async function tryExtractPublicPdfCover(url: string): Promise<ExtractedThumbnail | null> {
   if (directCache.has(url)) return directCache.get(url)!;
   try {
+    // Only resolve lightweight Google Drive thumbnails on student browsing screens.
+    // Downloading full PDF/PPTX files + pdf.js on the client just for cover thumbnails severely hurts load speed;
+    // non-Drive covers should be extracted once during Admin upload and saved in the database.
     const driveId = extractGoogleDriveId(url);
-    if (driveId) {
-      const thumbUrl = `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
-      const dims = await loadImageDimensions(thumbUrl);
-      if (!dims) return null;
-      const out = { coverImage: thumbUrl, coverRatio: clampRatio(dims.width / dims.height, 0.7071) };
-      directCache.set(url, out);
-      return out;
-    }
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const buf = await res.arrayBuffer();
-    const out = isPdfBytes(buf) ? await extractFromPdfBytes(buf) : isZipBytes(buf) ? await extractFromPptxBytes(buf) : null;
-    if (out) directCache.set(url, out);
+    if (!driveId) return null;
+    const thumbUrl = `https://drive.google.com/thumbnail?id=${driveId}&sz=w800`;
+    const dims = await loadImageDimensions(thumbUrl);
+    if (!dims) return null;
+    const out = { coverImage: thumbUrl, coverRatio: clampRatio(dims.width / dims.height, 0.7071) };
+    directCache.set(url, out);
     return out;
   } catch {
     return null;

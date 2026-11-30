@@ -33,7 +33,7 @@ data class ApiResponse(
 
 class ApiClient(
     private val baseUrl: String = BuildConfig.API_BASE_URL,
-    private val tokenProvider: suspend () -> String? = { null }
+    private val tokenProvider: suspend (Boolean) -> String? = { null }
 ) {
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -43,24 +43,20 @@ class ApiClient(
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
-    private suspend fun getToken(): String? = try {
-        tokenProvider()
-    } catch (_: Exception) {
-        null
-    }
-
-    suspend fun send(
-        method: String,
-        path: String,
-        bodyJson: JSONObject? = null,
-        headers: Map<String, String> = emptyMap(),
-        requireAuth: Boolean = true
-    ): ApiResponse = withContext(Dispatchers.IO) {
-        val token = getToken()
-        if (requireAuth && token == null) {
-            throw ApiException(401, "Not authenticated")
+    private suspend fun getToken(forceRefresh: Boolean = false): String? =
+        try {
+            tokenProvider(forceRefresh)
+        } catch (e: Exception) {
+            throw ApiException(0, e.message ?: "Could not obtain API access token", isNetwork = true)
         }
 
+    private fun buildRequest(
+        method: String,
+        path: String,
+        bodyJson: JSONObject?,
+        headers: Map<String, String>,
+        token: String?
+    ): Request {
         val reqBuilder = Request.Builder()
             .url("$baseUrl$path")
             .addHeader("Accept", "application/json")
@@ -79,26 +75,61 @@ class ApiClient(
             "DELETE" -> reqBuilder.delete(requestBody)
             else -> reqBuilder.method(method, requestBody)
         }
+        return reqBuilder.build()
+    }
 
-        try {
-            client.newCall(reqBuilder.build()).execute().use { resp ->
+    suspend fun send(
+        method: String,
+        path: String,
+        bodyJson: JSONObject? = null,
+        headers: Map<String, String> = emptyMap(),
+        requireAuth: Boolean = true
+    ): ApiResponse = withContext(Dispatchers.IO) {
+        var token = try {
+            getToken(forceRefresh = false)
+        } catch (e: ApiException) {
+            if (requireAuth) throw e
+            null
+        }
+        if (requireAuth && token == null) {
+            throw ApiException(401, "Not authenticated")
+        }
+
+        fun executeOnce(authToken: String?): Pair<Int, ApiResponse> {
+            val req = buildRequest(method, path, bodyJson, headers, authToken)
+            client.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string().orEmpty()
                 val etag = resp.header("ETag")
-                if (resp.code == 304) {
-                    return@withContext ApiResponse(304, "", etag)
-                }
-                if (!resp.isSuccessful) {
-                    val errMsg = try {
-                        JSONObject(raw).optString("error").ifBlank {
-                            JSONObject(raw).optString("message")
-                        }
-                    } catch (_: Exception) {
-                        ""
-                    }.ifBlank { "HTTP ${resp.code}" }
-                    throw ApiException(resp.code, errMsg)
-                }
-                ApiResponse(resp.code, raw, etag)
+                return resp.code to ApiResponse(resp.code, raw, etag)
             }
+        }
+
+        try {
+            var (code, apiResp) = executeOnce(token)
+            if (code == 401 && token != null) {
+                val refreshed = getToken(forceRefresh = true)
+                if (!refreshed.isNullOrBlank()) {
+                    token = refreshed
+                    val retry = executeOnce(token)
+                    code = retry.first
+                    apiResp = retry.second
+                }
+            }
+            if (code == 304) {
+                return@withContext ApiResponse(304, "", apiResp.etag)
+            }
+            if (code !in 200..299) {
+                val errMsg = try {
+                    val j = JSONObject(apiResp.body)
+                    j.optJSONObject("error")?.optString("message").orEmpty().ifBlank {
+                        j.optString("error").ifBlank { j.optString("message") }
+                    }
+                } catch (_: Exception) {
+                    ""
+                }.ifBlank { "HTTP $code" }
+                throw ApiException(code, errMsg)
+            }
+            apiResp
         } catch (e: ApiException) {
             throw e
         } catch (e: IOException) {

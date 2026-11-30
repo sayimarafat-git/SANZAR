@@ -68,6 +68,57 @@ function txPromise<T>(
   );
 }
 
+async function markRecordsSynced(
+  storeName: string,
+  records: Array<{ id: string; updated_at: number }>
+): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    for (const record of records) {
+      const req = store.get(record.id);
+      req.onsuccess = () => {
+        const current = req.result;
+        if (current?.sync_status === 'pending' && current.updated_at === record.updated_at) {
+          store.put({ ...current, sync_status: 'synced' });
+        }
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function syncRemotePages<T extends { id: string }>(
+  endpoint: string,
+  since: number,
+  limit: number,
+  persistPage: (items: T[]) => Promise<void>
+): Promise<number> {
+  let cursor: { updatedAt: number; id: string } | null = null;
+  let serverTime = since;
+
+  do {
+    const params = new URLSearchParams({ since: String(since), limit: String(limit) });
+    if (cursor) {
+      params.set('until', String(serverTime));
+      params.set('after_updated_at', String(cursor.updatedAt));
+      params.set('after_id', cursor.id);
+    }
+    const page = await apiRequest<{
+      items: T[];
+      serverTime: number;
+      nextCursor: { updatedAt: number; id: string } | null;
+    }>(`${endpoint}?${params}`);
+    await persistPage(page.items);
+    serverTime = page.serverTime;
+    cursor = page.nextCursor;
+  } while (cursor);
+
+  return serverTime;
+}
+
 /* ============================== translation cache (LRU) ============================== */
 // Bump this whenever translation logic/dictionary datasets change so stale bad entries (e.g. old MyMemory glitches) are immediately invalidated on every device.
 const CACHE_KEY_VERSION = 'v5';
@@ -190,55 +241,46 @@ export async function deleteLocalVocabularyItem(uid: string, id: string): Promis
 
 export async function syncSavedVocabulary(uid: string): Promise<SavedVocabularyItem[]> {
   if (!uid) return [];
-  try {
-    const allForUser = await txPromise<SavedVocabularyItem[]>('saved_vocabulary', 'readonly', (s) =>
-      s.index('by_user').getAll(uid)
-    );
-    const pending = allForUser.filter((r) => r.sync_status === 'pending');
+  const allForUser = await txPromise<SavedVocabularyItem[]>('saved_vocabulary', 'readonly', (s) =>
+    s.index('by_user').getAll(uid)
+  );
+  const pending = allForUser.filter((r) => r.sync_status === 'pending');
 
-    if (pending.length > 0) {
+  for (let i = 0; i < pending.length; i += 100) {
+    const batch = pending.slice(i, i + 100);
+    if (batch.length > 0) {
       await apiRequest('/v1/dictionary/saved', {
         method: 'POST',
-        bodyJson: { items: pending },
+        bodyJson: { items: batch },
       });
-      const db = await openDb();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('saved_vocabulary', 'readwrite');
-        const store = tx.objectStore('saved_vocabulary');
-        for (const p of pending) {
-          store.put({ ...p, sync_status: 'synced' });
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      await markRecordsSynced('saved_vocabulary', batch);
     }
+  }
 
-    const metaKey = `saved::${uid}`;
-    const meta = await txPromise<{ key: string; since: number } | undefined>('sync_meta', 'readonly', (s) =>
-      s.get(metaKey)
-    );
-    const since = meta?.since || 0;
-    const res = await apiRequest<{ items: SavedVocabularyItem[]; serverTime: number }>(
-      `/v1/dictionary/saved?since=${since}`
-    );
-
-    if (res.items.length > 0) {
+  const metaKey = `saved::${uid}`;
+  const meta = await txPromise<{ key: string; since: number } | undefined>('sync_meta', 'readonly', (s) =>
+    s.get(metaKey)
+  );
+  const since = meta?.since || 0;
+  const serverTime = await syncRemotePages<SavedVocabularyItem>(
+    '/v1/dictionary/saved',
+    since,
+    200,
+    async (items) => {
+      if (!items.length) return;
       const db = await openDb();
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction('saved_vocabulary', 'readwrite');
         const store = tx.objectStore('saved_vocabulary');
-        for (const remote of res.items) {
+        for (const remote of items) {
           store.put({ ...remote, user_id: uid, sync_status: 'synced' });
         }
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
     }
-
-    await txPromise('sync_meta', 'readwrite', (s) => s.put({ key: metaKey, since: res.serverTime || Date.now() }));
-  } catch {
-    // Offline or transient failure: local records remain pending for next sync
-  }
+  );
+  await txPromise('sync_meta', 'readwrite', (s) => s.put({ key: metaKey, since: serverTime || Date.now() }));
   return getLocalSavedVocabulary(uid);
 }
 
@@ -324,55 +366,46 @@ export async function deleteLocalTranslationHistory(uid: string, id: string): Pr
 
 export async function syncTranslationHistory(uid: string): Promise<TranslationHistoryItem[]> {
   if (!uid) return [];
-  try {
-    const allForUser = await txPromise<TranslationHistoryItem[]>('translation_history', 'readonly', (s) =>
-      s.index('by_user').getAll(uid)
-    );
-    const pending = allForUser.filter((r) => r.sync_status === 'pending');
+  const allForUser = await txPromise<TranslationHistoryItem[]>('translation_history', 'readonly', (s) =>
+    s.index('by_user').getAll(uid)
+  );
+  const pending = allForUser.filter((r) => r.sync_status === 'pending');
 
-    if (pending.length > 0) {
+  for (let i = 0; i < pending.length; i += 100) {
+    const batch = pending.slice(i, i + 100);
+    if (batch.length > 0) {
       await apiRequest('/v1/translation/history/batch', {
         method: 'POST',
-        bodyJson: { items: pending },
+        bodyJson: { items: batch },
       });
-      const db = await openDb();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('translation_history', 'readwrite');
-        const store = tx.objectStore('translation_history');
-        for (const p of pending) {
-          store.put({ ...p, sync_status: 'synced' });
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      await markRecordsSynced('translation_history', batch);
     }
+  }
 
-    const metaKey = `history::${uid}`;
-    const meta = await txPromise<{ key: string; since: number } | undefined>('sync_meta', 'readonly', (s) =>
-      s.get(metaKey)
-    );
-    const since = meta?.since || 0;
-    const res = await apiRequest<{ items: TranslationHistoryItem[]; serverTime: number }>(
-      `/v1/translation/history?since=${since}`
-    );
-
-    if (res.items.length > 0) {
+  const metaKey = `history::${uid}`;
+  const meta = await txPromise<{ key: string; since: number } | undefined>('sync_meta', 'readonly', (s) =>
+    s.get(metaKey)
+  );
+  const since = meta?.since || 0;
+  const serverTime = await syncRemotePages<TranslationHistoryItem>(
+    '/v1/translation/history',
+    since,
+    100,
+    async (items) => {
+      if (!items.length) return;
       const db = await openDb();
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction('translation_history', 'readwrite');
         const store = tx.objectStore('translation_history');
-        for (const remote of res.items) {
+        for (const remote of items) {
           store.put({ ...remote, user_id: uid, sync_status: 'synced' });
         }
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
     }
-
-    await txPromise('sync_meta', 'readwrite', (s) => s.put({ key: metaKey, since: res.serverTime || Date.now() }));
-  } catch {
-    // Offline or transient failure: local records remain pending
-  }
+  );
+  await txPromise('sync_meta', 'readwrite', (s) => s.put({ key: metaKey, since: serverTime || Date.now() }));
   return getLocalTranslationHistory(uid);
 }
 

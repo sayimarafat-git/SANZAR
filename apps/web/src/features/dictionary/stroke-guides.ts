@@ -138,8 +138,8 @@ interface GraphemeSegLike {
   segment(input: string): Iterable<{ segment: string }>;
 }
 
-/** Splits Bangla or English text into proper visual grapheme clusters (never breaks হ্যা or ক্ষ). */
-export function splitIntoGraphemeClusters(word: string, lang: 'bn' | 'en'): string[] {
+/** Splits Bangla or Latin (English/Indonesian) text into proper visual grapheme clusters (never breaks হ্যা or ক্ষ). */
+export function splitIntoGraphemeClusters(word: string, lang: 'bn' | 'en' | 'id'): string[] {
   const clean = word.trim();
   if (!clean) return [];
   const IntlSeg = typeof Intl !== 'undefined'
@@ -148,7 +148,7 @@ export function splitIntoGraphemeClusters(word: string, lang: 'bn' | 'en'): stri
 
   let rawClusters: string[];
   if (IntlSeg?.Segmenter) {
-    const seg = new IntlSeg.Segmenter(lang === 'bn' ? 'bn' : 'en', { granularity: 'grapheme' });
+    const seg = new IntlSeg.Segmenter(lang, { granularity: 'grapheme' });
     rawClusters = Array.from(seg.segment(clean), (x) => x.segment);
   } else {
     // Fallback regex grouping Bangla base + virama/consonant conjuncts + dependent vowel signs

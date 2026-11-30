@@ -6,7 +6,12 @@ import android.util.Base64
 import com.sanzar.app.BuildConfig
 import io.logto.sdk.android.LogtoClient
 import io.logto.sdk.android.type.LogtoConfig
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class AuthUser(
     val uid: String,
@@ -26,16 +31,19 @@ class LogtoAuthManager(application: Application) {
     companion object {
         val ENDPOINT: String get() = BuildConfig.LOGTO_ENDPOINT
         val APP_ID: String get() = BuildConfig.LOGTO_APP_ID
+        val API_RESOURCE: String get() = BuildConfig.LOGTO_API_RESOURCE
         val REDIRECT_URI: String get() = "${BuildConfig.APPLICATION_ID}://callback"
     }
 
     private val config = LogtoConfig(
         endpoint = ENDPOINT,
         appId = APP_ID,
-        scopes = listOf("openid", "profile", "email", "offline_access")
+        scopes = listOf("openid", "profile", "email", "offline_access"),
+        resources = listOf(API_RESOURCE)
     )
 
     private val client = SanzarLogtoClient(config, application)
+    private val refreshMutex = Mutex()
 
     val isAuthenticated: Boolean
         get() = client.isAuthenticated
@@ -63,12 +71,22 @@ class LogtoAuthManager(application: Application) {
         }
     }
 
-    suspend fun getAccessToken(): String? {
+    suspend fun getAccessToken(forceRefresh: Boolean = false): String? {
         if (!client.isAuthenticated) return null
-        return try {
-            client.currentIdToken()
-        } catch (_: Exception) {
-            null
+        return refreshMutex.withLock {
+            if (API_RESOURCE.isBlank()) {
+                throw IllegalStateException("Logto API resource is not configured")
+            }
+            suspendCancellableCoroutine { cont ->
+                client.getAccessToken(API_RESOURCE, null) { exception, accessToken ->
+                    if (!cont.isActive) return@getAccessToken
+                    if (exception != null) {
+                        cont.resumeWithException(exception)
+                    } else {
+                        cont.resume(accessToken?.token)
+                    }
+                }
+            }
         }
     }
 

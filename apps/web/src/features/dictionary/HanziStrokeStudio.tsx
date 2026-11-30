@@ -30,7 +30,7 @@ export function toneColorClass(tone: 1 | 2 | 3 | 4 | 5): string {
 
 interface Props {
   word: string;
-  language?: 'zh' | 'bn' | 'en';
+  language?: 'zh' | 'bn' | 'en' | 'id';
   phonetic?: string;
   charEntries: DictionaryEntry[];
   relatedWords: DictionaryEntry[];
@@ -40,18 +40,18 @@ interface Props {
 
 export const HanziStrokeStudio: React.FC<Props> = (props) => {
   const { word, language, defaultCollapsed = false } = props;
-  const effectiveLang: 'zh' | 'bn' | 'en' = /[\u4e00-\u9fff]/.test(word)
+  const effectiveLang: 'zh' | 'bn' | 'en' | 'id' = /[\u4e00-\u9fff]/.test(word)
     ? 'zh'
     : /[\u0980-\u09ff]/.test(word)
       ? 'bn'
-      : language === 'zh' || language === 'bn' || language === 'en'
+      : language === 'zh' || language === 'bn' || language === 'en' || language === 'id'
         ? language
         : 'en';
 
   if (effectiveLang === 'bn') {
     return <BanglaWordStudio word={word} defaultCollapsed={defaultCollapsed} />;
   }
-  if (effectiveLang === 'en') {
+  if (effectiveLang === 'en' || effectiveLang === 'id') {
     return <EnglishWordStudio word={word} defaultCollapsed={defaultCollapsed} />;
   }
   return <ChineseHanziStudio {...props} />;

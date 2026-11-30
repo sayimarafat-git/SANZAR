@@ -29,9 +29,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "API_BASE_URL", "\"${localProp("SANZAR_API_BASE")}\"")
+        buildConfigField("String", "API_BASE_URL", "\"${localProp("SANZAR_API_BASE", "https://api.sanzar.pro")}\"")
         buildConfigField("String", "LOGTO_ENDPOINT", "\"${localProp("SANZAR_LOGTO_ENDPOINT")}\"")
         buildConfigField("String", "LOGTO_APP_ID", "\"${localProp("SANZAR_LOGTO_APP_ID")}\"")
+        buildConfigField("String", "LOGTO_API_RESOURCE", "\"${localProp("SANZAR_LOGTO_API_RESOURCE", "https://api.sanzar.pro")}\"")
     }
 
     buildTypes {

@@ -479,6 +479,10 @@ export const DictionaryPage: React.FC = () => {
   const { user, profile, guestProfile } = useAuth();
   const { t, lang } = useSettings();
   const toast = useToast();
+  const reportSyncError = useCallback(
+    (e: unknown) => toast(`Saved locally, but dictionary sync failed: ${errorText(e)}`),
+    [toast]
+  );
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const isGuest = !user;
@@ -795,19 +799,23 @@ export const DictionaryPage: React.FC = () => {
         setHistoryItems(localHist);
       }
       if (isGuest) return;
-      const [syncedSaved, syncedHist] = await Promise.all([
-        syncSavedVocabulary(uid),
-        syncTranslationHistory(uid),
-      ]);
-      if (!cancelled) {
-        setSavedItems(syncedSaved);
-        setHistoryItems(syncedHist);
+      try {
+        const [syncedSaved, syncedHist] = await Promise.all([
+          syncSavedVocabulary(uid),
+          syncTranslationHistory(uid),
+        ]);
+        if (!cancelled) {
+          setSavedItems(syncedSaved);
+          setHistoryItems(syncedHist);
+        }
+      } catch (e) {
+        if (!cancelled) reportSyncError(e);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [uid, isGuest]);
+  }, [uid, isGuest, reportSyncError]);
 
   const fetchDictionary = useCallback(
     async (cursor?: string | null) => {
@@ -886,8 +894,8 @@ export const DictionaryPage: React.FC = () => {
     void syncSavedVocabulary(uid).then((synced) => {
       setSavedItems(synced);
       qc.setQueryData(['saved-vocabulary', uid], synced);
-    });
-  }, [qc, uid, isGuest]);
+    }).catch(reportSyncError);
+  }, [qc, uid, isGuest, reportSyncError]);
 
   const handleToggleSaveEntry = async (entry: DictionaryEntry) => {
     if (!uid) {
@@ -1013,7 +1021,7 @@ export const DictionaryPage: React.FC = () => {
     await deleteLocalTranslationHistory(uid, id);
     setHistoryItems((prev) => prev.filter((x) => x.id !== id));
     if (!isGuest) {
-      void syncTranslationHistory(uid).then(setHistoryItems);
+      void syncTranslationHistory(uid).then(setHistoryItems).catch(reportSyncError);
     }
   };
 
@@ -1121,7 +1129,7 @@ export const DictionaryPage: React.FC = () => {
             ),
           ]);
           if (!isGuest) {
-            void syncTranslationHistory(uid).then(setHistoryItems);
+            void syncTranslationHistory(uid).then(setHistoryItems).catch(reportSyncError);
           }
           setTranslating(false);
           return;
@@ -1171,7 +1179,7 @@ export const DictionaryPage: React.FC = () => {
         ),
       ]);
       if (!isGuest) {
-        void syncTranslationHistory(uid).then(setHistoryItems);
+        void syncTranslationHistory(uid).then(setHistoryItems).catch(reportSyncError);
       }
     } catch (e) {
       setTranslateError(errorText(e));
@@ -1637,7 +1645,9 @@ export const DictionaryPage: React.FC = () => {
                       ? 'zh'
                       : translation.targetLanguage === 'bn'
                         ? 'bn'
-                        : 'en'
+                        : translation.targetLanguage === 'id'
+                          ? 'id'
+                          : 'en'
                   }
                   phonetic={translation.targetPinyin || ''}
                   charEntries={[]}
@@ -2433,7 +2443,9 @@ export const DictionaryPage: React.FC = () => {
                       ? 'zh'
                       : detailLangMeta?.writingStudio === 'bangla'
                         ? 'bn'
-                        : 'en'
+                        : detailEntry.language === 'id'
+                          ? 'id'
+                          : 'en'
                   }
                   phonetic={detailEntry.phonetic}
                   charEntries={charEntries}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { apiRequest, ApiError, hasAuthTokenProvider } from './api-client';
+import { apiRequest, hasAuthTokenProvider } from './api-client';
 
 const K_QUEUE = 'sanzar.study.queue';
 const IDLE_MS = 120_000;
@@ -46,9 +46,8 @@ export async function flushStudyEvents(onFlushed?: () => void): Promise<void> {
           });
           onFlushed?.();
         } catch (e) {
-          if (e instanceof ApiError && (e.isNetwork || e.status >= 500 || e.status === 429 || e.status === 401)) {
-            break;
-          }
+          console.warn('Study events were not synced; keeping them queued.', e);
+          break;
         }
         const sentIds = new Set(batch.map((b) => b.id));
         writeQueue(readQueue().filter((x) => !sentIds.has(x.id)));

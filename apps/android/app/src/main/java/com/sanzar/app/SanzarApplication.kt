@@ -37,7 +37,7 @@ class SanzarApplication : Application() {
         ).fallbackToDestructiveMigration().build()
 
         preferences = UserPreferences(applicationContext)
-        apiClient = ApiClient(tokenProvider = { authManager.getAccessToken() })
+        apiClient = ApiClient(tokenProvider = { forceRefresh -> authManager.getAccessToken(forceRefresh) })
         resourceDownloader = ResourceDownloader(applicationContext, database.installedResourceDao())
 
         schedulePeriodicSync()

@@ -136,20 +136,21 @@ export const FocusTimerProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [state, setState] = useState<StoredFocusState>(() => readStored());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const cfgQuery = useQuery({
-    queryKey: ['config'],
-    queryFn: () => apiRequest<{ config: Record<string, unknown> }>('/v1/config'),
-    enabled: !!user,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  const customSoundUrl =
-    (cfgQuery.data?.config?.focus_sound as { dataUrl?: string | null } | undefined)?.dataUrl ?? null;
-
   const running = state.endAt !== null && state.endAt > nowMs;
   const remainingSec = state.endAt !== null
     ? Math.max(0, Math.ceil((state.endAt - nowMs) / 1000))
     : state.durationMins * 60;
+
+  // Only fetch /v1/config (which may contain a large custom focus_sound audio file) when a focus timer is actually active
+  const cfgQuery = useQuery({
+    queryKey: ['config'],
+    queryFn: () => apiRequest<{ config: Record<string, unknown> }>('/v1/config'),
+    enabled: !!user && running,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  const customSoundUrl =
+    (cfgQuery.data?.config?.focus_sound as { dataUrl?: string | null } | undefined)?.dataUrl ?? null;
 
   useStudyTracker('focus', {
     active: running && !!user,
@@ -200,7 +201,7 @@ export const FocusTimerProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     };
     tick();
-    const id = window.setInterval(tick, 500);
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [state.endAt, state.durationMins, customSoundUrl, qc, t, toast]);
 

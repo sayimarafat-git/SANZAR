@@ -18,7 +18,7 @@ function pointsToSvgPath(pts: StrokePath): string {
 
 interface Props {
   word: string;
-  lang: 'bn' | 'en';
+  lang: 'bn' | 'en' | 'id';
   defaultCollapsed?: boolean;
 }
 

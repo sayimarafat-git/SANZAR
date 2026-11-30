@@ -15,7 +15,7 @@ import { useSettings } from '../lib/settings-context';
 import { useOverlayBackButton } from '../lib/useOverlayBackButton';
 
 export const AmbientBackdrop: React.FC = () => (
-  <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+  <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none [transform:translateZ(0)]">
     <div
       className="absolute -top-32 -left-24 w-[36rem] h-[36rem] rounded-full opacity-75 dark:opacity-50"
       style={{ background: 'radial-gradient(circle, rgba(25,180,107,0.34) 0%, rgba(23,107,75,0.10) 48%, transparent 72%)' }}
@@ -109,6 +109,7 @@ export const BookCover: React.FC<{
 
   useEffect(() => {
     if (imageUrl || !previewDoc?.url) return;
+    if (!/drive\.google\.com|docs\.google\.com/i.test(previewDoc.url)) return;
     let cancelled = false;
     void import('../lib/thumbnail-extractor')
       .then((m) => m.tryExtractPublicPdfCover(previewDoc.url))

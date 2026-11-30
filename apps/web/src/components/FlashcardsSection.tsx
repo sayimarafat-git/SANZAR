@@ -130,7 +130,8 @@ export function useSavedVocabulary() {
       const local = await getLocalSavedVocabulary(uid);
       try {
         return await syncSavedVocabulary(uid);
-      } catch {
+      } catch (e) {
+        console.warn('Saved vocabulary sync failed; showing local records.', e);
         return local;
       }
     },

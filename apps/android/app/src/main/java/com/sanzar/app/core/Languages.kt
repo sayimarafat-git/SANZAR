@@ -45,18 +45,6 @@ object SanzarLanguages {
 
     val DICTIONARY_LANGUAGES: List<DictionaryLanguageMeta> = listOf(
         DictionaryLanguageMeta(
-            code = "en",
-            dbCode = "en",
-            label = "English",
-            nativeLabel = "English",
-            short = "EN",
-            levelLabel = "CEFR Level",
-            levels = CEFR_LEVELS,
-            ttsLocale = Locale.US,
-            writingStudio = WritingStudioKind.LATIN,
-            alwaysVisible = true
-        ),
-        DictionaryLanguageMeta(
             code = "zh-Hans",
             dbCode = "zh",
             label = "Chinese",
@@ -66,6 +54,18 @@ object SanzarLanguages {
             levels = HSK_LEVELS,
             ttsLocale = Locale.SIMPLIFIED_CHINESE,
             writingStudio = WritingStudioKind.HANZI,
+            alwaysVisible = true
+        ),
+        DictionaryLanguageMeta(
+            code = "en",
+            dbCode = "en",
+            label = "English",
+            nativeLabel = "English",
+            short = "EN",
+            levelLabel = "CEFR Level",
+            levels = CEFR_LEVELS,
+            ttsLocale = Locale.US,
+            writingStudio = WritingStudioKind.LATIN,
             alwaysVisible = true
         ),
         DictionaryLanguageMeta(

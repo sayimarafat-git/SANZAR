@@ -14,11 +14,11 @@ let jwk;
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-async function token(uid = 'owner-user', email = OWNER) {
+async function token(uid = 'owner-user', email = OWNER, audience = AUDIENCE) {
   const seconds = Math.floor(Date.now() / 1000);
   const header = encode({ alg: 'ES384', kid: 'test-key' });
   const payload = encode({
-    aud: AUDIENCE,
+    aud: audience,
     iss: ISSUER,
     sub: uid,
     email,
@@ -108,7 +108,7 @@ test('catalog starts with platform levels and no imported course data', async ()
   assert.deepEqual(data.notes, {});
 });
 
-test('profile requires a verified Firebase token and bootstraps the owner privately', async () => {
+test('profile requires a valid API access token and bootstraps the owner privately', async () => {
   const unauthenticated = await call('GET', '/v1/me');
   assert.equal(unauthenticated.response.status, 401);
 
@@ -126,6 +126,48 @@ test('profile requires a verified Firebase token and bootstraps the owner privat
     await env.DB.prepare('SELECT uid FROM users WHERE uid = ?').bind('duplicate-account').first(),
     null,
   );
+});
+
+test('profile rejects a token issued for a client instead of the API resource', async () => {
+  const { response, data } = await call('GET', '/v1/me', {
+    auth: await token('wrong-audience-user', OWNER, 'web-client-id'),
+  });
+  assert.equal(response.status, 401);
+  assert.equal(data.error.code, 'unauthenticated');
+});
+
+test('dictionary sync paginates equal-timestamp records without skipping rows', async () => {
+  const items = Array.from({ length: 5 }, (_, i) => ({
+    id: `sv_cursor_${i}`,
+    source_language: 'en',
+    target_language: 'bn',
+    word: `cursor item ${i}`,
+    meaning: `meaning ${i}`,
+  }));
+  const upload = await call('POST', '/v1/dictionary/saved', {
+    auth: ownerToken,
+    body: { items },
+  });
+  assert.equal(upload.response.status, 200);
+
+  const collected = [];
+  let params = new URLSearchParams({ since: '0', limit: '2' });
+  while (true) {
+    const page = await call('GET', `/v1/dictionary/saved?${params}`, { auth: ownerToken });
+    assert.equal(page.response.status, 200);
+    collected.push(...page.data.items);
+    if (!page.data.nextCursor) break;
+    params = new URLSearchParams({
+      since: '0',
+      limit: '2',
+      until: String(page.data.serverTime),
+      after_updated_at: String(page.data.nextCursor.updatedAt),
+      after_id: page.data.nextCursor.id,
+    });
+  }
+
+  const collectedIds = new Set(collected.map((item) => item.id));
+  assert.ok(items.every((item) => collectedIds.has(item.id)));
 });
 
 test('admin can create clean catalog content and students can study and take an exam', async () => {

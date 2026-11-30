@@ -31,7 +31,7 @@ import { FloatingTutorWidget } from './FloatingTutorWidget';
 type NotifData = { notifications: AppNotification[]; unread: number };
 
 export const Layout: React.FC = () => {
-  const { user, profile, profileLoaded, loading, isStaff, guestMode, signOut } = useAuth();
+  const { user, profile, profileLoaded, loading, isStaff, guestMode, serverError, refreshProfile, signOut } = useAuth();
   const { lang, setLang, themeMode, setThemeMode, t } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
@@ -296,6 +296,17 @@ export const Layout: React.FC = () => {
           <Link to="/login" className="underline font-bold">
             {t('signIn')}
           </Link>
+        </div>
+      )}
+
+      {user && serverError && (
+        <div role="alert" className="border-b border-sanzar-danger/30 bg-sanzar-danger/10 px-4 py-2 text-sm text-sanzar-danger">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-2">
+            <span>Signed in, but server sync failed: {serverError}</span>
+            <button type="button" className="font-semibold underline" onClick={() => void refreshProfile()}>
+              Retry
+            </button>
+          </div>
         </div>
       )}
 

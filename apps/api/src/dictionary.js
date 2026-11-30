@@ -208,6 +208,14 @@ export async function searchDictionary(env, url) {
   }
 
   const fetchLimit = limit + 1;
+  const primaryOrderSql = `CASE WHEN language = 'zh' THEN 0 ELSE 1 END ASC,
+    CASE
+      WHEN language = 'zh' AND trim(coalesce(phonetic_plain, '')) != '' THEN lower(trim(phonetic_plain))
+      WHEN language = 'zh' AND trim(coalesce(phonetic, '')) != '' THEN lower(trim(phonetic))
+      ELSE lower(word)
+    END ASC,
+    lower(word) ASC,
+    id ASC`;
   let orderSql;
   let orderArgs;
   if (q) {
@@ -218,7 +226,7 @@ export async function searchDictionary(env, url) {
       WHEN phonetic_plain LIKE ? OR replace(phonetic_plain, ' ', '') LIKE ? THEN 3
       WHEN lower(meaning_en) LIKE ? OR lower(meaning_bn) LIKE ? OR lower(meaning_zh) LIKE ? OR lower(meaning_id) LIKE ? OR lower(meanings_json) LIKE ? THEN 4
       ELSE 5
-    END, word ASC, id ASC LIMIT ? OFFSET ?`;
+    END, ${primaryOrderSql} LIMIT ? OFFSET ?`;
     orderArgs = [
       q,
       qPlain,
@@ -235,7 +243,7 @@ export async function searchDictionary(env, url) {
       offset,
     ];
   } else {
-    orderSql = 'ORDER BY word ASC, id ASC LIMIT ? OFFSET ?';
+    orderSql = `ORDER BY ${primaryOrderSql} LIMIT ? OFFSET ?`;
     orderArgs = [fetchLimit, offset];
   }
 
@@ -996,25 +1004,29 @@ export async function handleDictionaryTts(url) {
 export async function listSavedVocabulary(env, ctx, url) {
   const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 200));
-  const rows = since > 0
-    ? (
-        await env.DB.prepare(
-          `SELECT id, dictionary_entry_id, source_language, target_language, word, phonetic, meaning, example, hsk_level, part_of_speech, created_at, updated_at, deleted_at
-           FROM saved_vocabulary WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC LIMIT ?`
-        )
-          .bind(ctx.user.uid, since, limit)
-          .all()
-      ).results
-    : (
-        await env.DB.prepare(
-          `SELECT id, dictionary_entry_id, source_language, target_language, word, phonetic, meaning, example, hsk_level, part_of_speech, created_at, updated_at, deleted_at
-           FROM saved_vocabulary WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?`
-        )
-          .bind(ctx.user.uid, limit)
-          .all()
-      ).results;
+  const requestedUntil = Number(url.searchParams.get('until')) || 0;
+  const serverTime = requestedUntil > 0 ? requestedUntil : now();
+  const afterUpdatedAt = Math.max(0, Number(url.searchParams.get('after_updated_at')) || 0);
+  const afterId = url.searchParams.get('after_id') || '';
+  const where = since > 0
+    ? 'user_id = ? AND updated_at > ? AND updated_at <= ? AND (updated_at > ? OR (updated_at = ? AND id > ?))'
+    : 'user_id = ? AND deleted_at IS NULL AND updated_at <= ? AND (updated_at > ? OR (updated_at = ? AND id > ?))';
+  const bindings = since > 0
+    ? [ctx.user.uid, since, serverTime, afterUpdatedAt, afterUpdatedAt, afterId]
+    : [ctx.user.uid, serverTime, afterUpdatedAt, afterUpdatedAt, afterId];
+  const rows = (await env.DB.prepare(
+    `SELECT id, dictionary_entry_id, source_language, target_language, word, phonetic, meaning, example, hsk_level, part_of_speech, created_at, updated_at, deleted_at
+     FROM saved_vocabulary WHERE ${where} ORDER BY updated_at ASC, id ASC LIMIT ?`
+  ).bind(...bindings, limit + 1).all()).results;
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const last = items[items.length - 1];
 
-  return { items: rows, serverTime: now() };
+  return {
+    items,
+    serverTime,
+    nextCursor: hasMore && last ? { updatedAt: last.updated_at, id: last.id } : null,
+  };
 }
 
 export async function upsertSavedVocabulary(env, ctx, input) {
@@ -1095,38 +1107,46 @@ export async function deleteSavedVocabulary(env, ctx, id) {
 export async function listTranslationHistory(env, ctx, url) {
   const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 100));
-  const rows = since > 0
-    ? (
-        await env.DB.prepare(
-          `SELECT id, source_language, target_language, source_text, translated_text, provider, created_at, updated_at, deleted_at
-           FROM translation_history WHERE user_id = ? AND updated_at > ? ORDER BY updated_at ASC LIMIT ?`
-        )
-          .bind(ctx.user.uid, since, limit)
-          .all()
-      ).results
-    : (
-        await env.DB.prepare(
-          `SELECT id, source_language, target_language, source_text, translated_text, provider, created_at, updated_at, deleted_at
-           FROM translation_history WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?`
-        )
-          .bind(ctx.user.uid, limit)
-          .all()
-      ).results;
+  const requestedUntil = Number(url.searchParams.get('until')) || 0;
+  const serverTime = requestedUntil > 0 ? requestedUntil : now();
+  const afterUpdatedAt = Math.max(0, Number(url.searchParams.get('after_updated_at')) || 0);
+  const afterId = url.searchParams.get('after_id') || '';
+  const where = since > 0
+    ? 'user_id = ? AND updated_at > ? AND updated_at <= ? AND (updated_at > ? OR (updated_at = ? AND id > ?))'
+    : 'user_id = ? AND deleted_at IS NULL AND updated_at <= ? AND (updated_at > ? OR (updated_at = ? AND id > ?))';
+  const bindings = since > 0
+    ? [ctx.user.uid, since, serverTime, afterUpdatedAt, afterUpdatedAt, afterId]
+    : [ctx.user.uid, serverTime, afterUpdatedAt, afterUpdatedAt, afterId];
+  const rows = (await env.DB.prepare(
+    `SELECT id, source_language, target_language, source_text, translated_text, provider, created_at, updated_at, deleted_at
+     FROM translation_history WHERE ${where} ORDER BY updated_at ASC, id ASC LIMIT ?`
+  ).bind(...bindings, limit + 1).all()).results;
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const last = pageRows[pageRows.length - 1];
 
   if (since > 0) {
-    return { items: rows, serverTime: now() };
+    return {
+      items: pageRows,
+      serverTime,
+      nextCursor: hasMore && last ? { updatedAt: last.updated_at, id: last.id } : null,
+    };
   }
 
   // Deduplicate active history by (source_language, target_language, normalized source_text)
   const seen = new Set();
   const deduped = [];
-  for (const r of rows) {
+  for (const r of pageRows) {
     const key = `${r.source_language}::${r.target_language}::${String(r.source_text || '').trim().toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     deduped.push(r);
   }
-  return { items: deduped, serverTime: now() };
+  return {
+    items: deduped,
+    serverTime,
+    nextCursor: hasMore && last ? { updatedAt: last.updated_at, id: last.id } : null,
+  };
 }
 
 export async function batchTranslationHistory(env, ctx, input) {
