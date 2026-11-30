@@ -260,12 +260,43 @@ export const Modal: React.FC<{
 const ToastCtx = createContext<(msg: string) => void>(() => {});
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsgState] = useState<string | null>(null);
+  const pendingRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastExplicitRef = React.useRef(0);
+
+  // Explicit toasts from pages win over the generic "Saved" confirmation.
+  const setMsg = React.useCallback((m: string) => {
+    lastExplicitRef.current = Date.now();
+    if (pendingRef.current) {
+      clearTimeout(pendingRef.current);
+      pendingRef.current = null;
+    }
+    setMsgState(m);
+  }, []);
+
   useEffect(() => {
     if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 3500);
+    const t = setTimeout(() => setMsgState(null), 3500);
     return () => clearTimeout(t);
   }, [msg]);
+
+  useEffect(() => {
+    const onSaved = (e: Event) => {
+      const method = (e as CustomEvent<{ method: string }>).detail?.method;
+      if (pendingRef.current) clearTimeout(pendingRef.current);
+      // Short delay so a page's own toast (fired right after the request) can cancel this one.
+      pendingRef.current = setTimeout(() => {
+        pendingRef.current = null;
+        if (Date.now() - lastExplicitRef.current < 1500) return;
+        setMsgState(method === 'DELETE' ? '✓ Deleted successfully' : '✓ Saved successfully');
+      }, 400);
+    };
+    window.addEventListener('sanzar:saved', onSaved);
+    return () => {
+      window.removeEventListener('sanzar:saved', onSaved);
+      if (pendingRef.current) clearTimeout(pendingRef.current);
+    };
+  }, []);
 
   return (
     <ToastCtx.Provider value={setMsg}>

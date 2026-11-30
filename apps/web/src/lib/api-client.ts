@@ -117,7 +117,31 @@ export async function apiRequest<T = any>(
     throw new ApiError(response.status, code, msg);
   }
 
+  notifySaved(options.method, endpoint);
   return data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Global "saved" feedback: successful write requests emit an event that the
+// ToastProvider turns into a short confirmation (unless the page already
+// showed its own toast). Background/non-save writes are excluded.
+// ---------------------------------------------------------------------------
+export const SAVED_EVENT = 'sanzar:saved';
+const SILENT_WRITE_PATTERNS = [
+  /^\/v1\/notifications\/read/,
+  /^\/v1\/study\/events/,
+  /^\/v1\/translation(\/history|\?|$)/,
+  /^\/v1\/tutor\//,
+  /^\/v1\/dictionary\/insights/,
+  /^\/v1\/sync/,
+];
+
+function notifySaved(method: string | undefined, endpoint: string) {
+  const m = (method || 'GET').toUpperCase();
+  if (m === 'GET' || m === 'HEAD') return;
+  if (SILENT_WRITE_PATTERNS.some((re) => re.test(endpoint))) return;
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { method: m, endpoint } }));
 }
 
 export async function apiUploadBytes<T = any>(
@@ -165,6 +189,7 @@ export async function apiUploadBytes<T = any>(
       data?.error?.message || `Upload failed (${response.status})`
     );
   }
+  notifySaved('POST', endpoint);
   return data as T;
 }
 
