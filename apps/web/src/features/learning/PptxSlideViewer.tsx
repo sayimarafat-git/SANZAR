@@ -1129,6 +1129,7 @@ export const PptxSlideViewer: React.FC<PptxSlideViewerProps> = ({ url, title }) 
   const [useOfficeFallback, setUseOfficeFallback] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const stageAreaRef = useRef<HTMLDivElement | null>(null);
   const stageWrapRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
@@ -1136,9 +1137,9 @@ export const PptxSlideViewer: React.FC<PptxSlideViewerProps> = ({ url, title }) 
   const isLegacyPpt = /\.ppt(\?|$)/i.test(url) && !/\.pptx(\?|$)/i.test(url);
 
   useEffect(() => {
+    setUseOfficeFallback(isLegacyPpt);
     if (isLegacyPpt) {
       setLoading(false);
-      setUseOfficeFallback(true);
       return;
     }
 
@@ -1211,15 +1212,19 @@ export const PptxSlideViewer: React.FC<PptxSlideViewerProps> = ({ url, title }) 
   }, [url, isLegacyPpt]);
 
   useEffect(() => {
-    const el = stageWrapRef.current;
-    if (!el || !deck) return;
+    const stage = stageWrapRef.current;
+    const area = stageAreaRef.current;
+    if (!stage || !area || !deck) return;
     const update = () => {
-      const w = el.clientWidth;
-      if (w > 0) setScale(w / deck.widthPt);
+      const widthScale = stage.clientWidth / deck.widthPt;
+      const heightScale = area.clientHeight / deck.heightPt;
+      const nextScale = isFullscreen ? Math.min(widthScale, heightScale) : widthScale;
+      if (Number.isFinite(nextScale) && nextScale > 0) setScale(nextScale);
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(el);
+    ro.observe(stage);
+    ro.observe(area);
     return () => ro.disconnect();
   }, [deck, isFullscreen]);
 
@@ -1436,7 +1441,10 @@ export const PptxSlideViewer: React.FC<PptxSlideViewerProps> = ({ url, title }) 
       </div>
 
       {/* Main Slide Stage */}
-      <div className="p-2 sm:p-4 bg-slate-900/5 dark:bg-slate-950/60 flex items-center justify-center flex-1 overflow-hidden">
+      <div
+        ref={stageAreaRef}
+        className="p-2 sm:p-4 bg-slate-900/5 dark:bg-slate-950/60 flex items-center justify-center flex-1 min-h-0 overflow-hidden"
+      >
         <div
           ref={stageWrapRef}
           className={`w-full ${isFullscreen ? 'max-w-[1280px]' : 'max-w-[960px]'} mx-auto relative shadow-lg rounded-lg overflow-hidden border border-black/10 select-text`}
